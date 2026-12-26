@@ -1,0 +1,319 @@
+import {createOrbit} from './orbit.js'
+import {createMultiview} from './multiview.js'
+import {createTracer} from './trace.js'
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+const $=id=>document.getElementById(id),{profile,templates,token,examples}=window.boot, demo=!!examples, clone=structuredClone
+let spec,model,seq=0,busy=false,past=[],future=[],color='#3886dc',timer,pinning=false,assembled=false
+const icons={import:'M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8',download:'M12 3v13m-5-5 5 5 5-5M3 15v6h18v-6',undo:'M9 5 3 11l6 6M3 11h12a6 6 0 0 1 6 6v2',redo:'M15 5l6 6-6 6m6-6H9a6 6 0 0 0-6 6v2',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z',plan:'M3 4h18v16H3zM7 8h10v8H7z',edges:'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5m-10 5v10M2 17l10-5 10 5',pin:'M19 10c0 6-7 12-7 12S5 16 5 10a7 7 0 1 1 14 0M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',up:'M12 20V4m-7 7 7-7 7 7',open:'M14 3h7v7M21 3l-11 11M9 5H3v16h16v-6'}
+document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+icons[b.dataset.i]+'"/></svg>'))
+function say(s,e=false){clearTimeout(timer);$('msg').textContent=s;$('msg').className='float'+(e?' error':'');$('msg').hidden=false;timer=setTimeout(()=>$('msg').hidden=true,e?6500:3500)}
+function tab(t){for(let b of document.querySelectorAll('nav button')){let on=b.dataset.tab===t;b.classList.toggle('on',on);$(b.dataset.tab).hidden=!on}$('inspector').scrollTop=0}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab))
+$('export').onclick=()=>{tab('build');if(innerWidth<=720)$('inspector').scrollIntoView({behavior:'smooth'})}
+$('printer').textContent=profile.printer||'机型待确认';$('nozzle').textContent=profile.nozzle?profile.nozzle+' mm 喷嘴':''
+$('bed').textContent=profile.bed?profile.bed.join(' × ')+' mm · 预设':'请在拓竹选择机型'
+const labels={custom:'自定义分层',mesh:'导入模型',trace:'手绘 / 照片模型',multiview:'四视图重建'}
+for(let [k,t] of Object.entries(templates))$('choose').add(new Option(t.name,k))
+if(!demo){
+ $('choose').add(new Option('自定义分层','custom'))
+ $('choose').add(new Option(labels.trace,'trace'))
+ $('choose').add(new Option(labels.multiview,'multiview'))
+}else $('startOrbit').hidden=$('startMulti').hidden=$('traceEntry').hidden=true
+if(demo){$('mode').textContent='离线样例 · 完整版请运行「启动工作台」';for(const id of ['command','save','load','slice','step','bambu','reset'])$(id).hidden=true}
+const view=$('view'),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0.01,500000)
+camera.up.set(0,0,1)
+let renderer
+try{renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true})}catch(e){say('当前浏览器未启用 WebGL 2，请换用支持硬件加速的浏览器。',true)}
+const controls=new OrbitControls(camera,view)
+controls.screenSpacePanning=true;controls.minZoom=.07;controls.maxZoom=70
+const group=new T.Group();scene.add(group)
+scene.add(new T.HemisphereLight(0xeaf5ff,0x91a1b2,1.85))
+const key=new T.DirectionalLight(0xfff6ea,2.1);key.position.set(-100,-120,240);scene.add(key)
+const back=new T.DirectionalLight(0xd2e6ff,1);back.position.set(80,180,90);scene.add(back)
+let grid,span=200,fitHeight=0,shadow,center=new T.Vector3()
+const canvas=document.createElement('canvas');canvas.width=canvas.height=256
+const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(128,128,5,128,128,128)
+grad.addColorStop(0,'#16273966');grad.addColorStop(.7,'#16273932');grad.addColorStop(1,'#16273900');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256)
+shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));scene.add(shadow)
+function draw(){
+ if(!model)return
+ renderer?.render(scene,camera)
+ for(let [i,el] of [...$('pins').children].entries()){
+  let note=spec.notes[i],obj=group.children[note.part];if(!obj){el.hidden=true;continue}
+  let pt=obj.localToWorld(new T.Vector3(...note.xyz)).project(camera)
+  el.style.left=(pt.x+1)*50+'%';el.style.top=(1-pt.y)*50+'%'
+ }
+}
+controls.addEventListener('change',draw)
+function resize(){
+ let w=view.clientWidth,h=view.clientHeight
+ if(!w||!h)return
+ renderer?.setPixelRatio(Math.min(2,devicePixelRatio));renderer?.setSize(w,h,false)
+ // Leave room above and below the model for the toolbars.
+ let s=Math.max(span*.92,span*h/w*1.15,fitHeight*h/Math.max(h*.58,h-218))
+ Object.assign(camera,{top:s/2,bottom:-s/2,left:-s*w/h/2,right:s*w/h/2})
+ camera.updateProjectionMatrix();draw()
+}
+new ResizeObserver(resize).observe(view)
+function fit(plan=false){
+ let box=new T.Box3().setFromObject(group),size=box.getSize(new T.Vector3())
+ center=box.getCenter(new T.Vector3())
+ span=Math.max(.1,Math.hypot(size.x,size.y,size.z))
+ camera.zoom=1;camera.position.copy(center).addScaledVector(plan?new T.Vector3(0,-.00001,1):new T.Vector3(.78,-1.26,1.06),span*2)
+ controls.target.copy(center);controls.update()
+ const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion),point=new T.Vector3()
+ fitHeight=0
+ for(const mesh of group.children){
+  const vertices=mesh.geometry.attributes.position
+  for(let i=0;i<vertices.count;i++){
+   point.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld).sub(center)
+   fitHeight=Math.max(fitHeight,2*Math.abs(point.dot(up)))
+  }
+ }
+ resize()
+}
+$('fit').onclick=()=>fit();$('plan').onclick=()=>fit(true)
+$('edges').onclick=()=>{let on=$('edges').classList.toggle('on');group.children.forEach(m=>m.material.wireframe=on);draw()}
+function clearGroup(){
+ for(let m of [...group.children]){m.geometry.dispose();m.material.dispose();group.remove(m)}
+ if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose()}
+}
+function hinge(angle){
+ if(spec.key!=='hinge')return
+ let [l,r,p]=group.children,{pin,gap,length}=spec.params,R=pin/2+gap+2
+ assembled=angle!==null
+ for(let o of group.children){o.position.set(0,0,0);o.rotation.set(0,0,0)}
+ if(assembled){
+  l.position.x=R+4
+  r.rotation.y=-angle*Math.PI/180
+  r.position.set(-R-4,0,-R).applyEuler(r.rotation);r.position.z+=R
+  p.rotation.x=Math.PI/2;p.position.set(0,length/2+2+gap,-length/2-6)
+ }
+ $('deg').textContent=assembled?angle+'°':'铺板';$('resetAngle').textContent=assembled?'铺板':'装配'
+ shadow.visible=!assembled;draw()
+}
+$('angle').oninput=()=>{let first=!assembled;hinge(+$('angle').value);if(first)fit()}
+$('resetAngle').onclick=()=>{hinge(assembled?null:+$('angle').value);fit()}
+let photoAssembly=false
+function previewColor(i){
+ return model?.multiview&&model.parts.length>1&&i%3!==0?
+  ['','#e79a43','#3ca391'][i%3]:(i===2?'#df9947':color)
+}
+function buildMeshes(reset){
+ clearGroup()
+ for(let [i,p] of model.parts.entries()){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.vertices.flat(),3));g.setIndex(p.faces.flat());g.computeVertexNormals()
+  let m=new T.Mesh(g,new T.MeshStandardMaterial({color:previewColor(i),roughness:.62,metalness:.08,flatShading:true,side:T.DoubleSide,wireframe:$('edges').classList.contains('on')}))
+  if(photoAssembly){
+   const {reference,offsets}=model.multiview
+   m.position.fromArray(offsets[i]).sub(new T.Vector3(reference[0]/2,reference[1]/2,0))
+  }
+  group.add(m)
+ }
+ let box=new T.Box3().setFromObject(group),mid=box.getCenter(new T.Vector3()),[w,d,h]=box.getSize(new T.Vector3()).toArray()
+ let unit=Math.max(.1,10**Math.floor(Math.log10(Math.max(w,d,h)/4)))
+ grid=new T.GridHelper(80*unit,80,0xa8bacd,0xb7c4d4);grid.rotation.x=Math.PI/2;grid.position.set(mid.x,mid.y,box.min.z-.002)
+ grid.material.transparent=true;grid.material.opacity=.38;grid.material.depthWrite=false;scene.add(grid)
+ shadow.position.set(mid.x,mid.y,box.min.z-.001);shadow.scale.set(w*1.48,d*1.55,1);shadow.visible=true
+ $('assembly').hidden=spec.key!=='hinge';assembled=false;hinge(null)
+ if(reset||Math.hypot(w,d,h)>span*1.25||Math.hypot(w,d,h)<span*.6)fit();draw()
+}
+function nodes(id,values,tag='div'){$(id).replaceChildren(...values.map(v=>{let n=document.createElement(tag);n.textContent=v;return n}))}
+function notes(){let ns=spec.notes||[];nodes('pins',ns.map((_,i)=>'● '+(i+1)),'span');nodes('pinlist',ns.map((n,i)=>(i+1)+'. '+n.text));draw()}
+$('pin').onclick=()=>{pinning=$('pin').classList.toggle('on');if(pinning)say('请点选模型表面，添加修改意见')}
+view.addEventListener('click',e=>{
+ if(!pinning||!model)return
+ let r=new T.Raycaster();r.setFromCamera({x:2*e.offsetX/view.clientWidth-1,y:1-2*e.offsetY/view.clientHeight},camera)
+ let hit=r.intersectObjects(group.children)[0];if(!hit)return
+ let text=prompt('标注内容（会随设计 JSON 保存）')
+ if(text){push();(spec.notes??=[]).push({text,part:group.children.indexOf(hit.object),xyz:hit.object.worldToLocal(hit.point).toArray()});notes()}
+ $('pin').click()
+})
+for(let c of ['#3886dc','#f0a143','#50a99a','#424f60','#e8e9e6']){
+ let b=document.createElement('button');b.style.background=c;b.title=c;b.className=color===c?'active':''
+ b.onclick=()=>{color=c;for(let a of $('colors').children)a.classList.toggle('active',a===b);group.children.forEach((m,i)=>m.material.color.set(previewColor(i)));draw()};$('colors').append(b)
+}
+function fields(k){return k==='mesh'?{scale:['缩放 %',100,1,1000,1]}:templates[k]?.params||{}}
+function defaults(k){return k==='custom'?{layers:[{height:5,add:[['rect',0,0,88,46,6]],cut:[['circle',0,0,15]]}]}:Object.fromEntries(Object.entries(fields(k)).map(([k,v])=>[k,v[1]]))}
+function param(parent,label,v,min,max,step,change){
+ let row=document.createElement('label');row.className='param'
+ let name=document.createElement('span');name.textContent=label;row.append(name)
+ let r=document.createElement('input'),n=document.createElement('input')
+ Object.assign(r,{type:'range',min,max,step,value:v});Object.assign(n,{type:'number',min,max,step:'any',value:v})
+ r.setAttribute('aria-label',label+' 滑杆');r.oninput=()=>n.value=r.value;r.onchange=()=>change(+r.value);n.onchange=()=>change(n.value===''?NaN:+n.value)
+ n.disabled=r.disabled=demo&&parent==='params'
+ row.append(r,n);$(parent).append(row)
+}
+function reconstructionPanel(){
+ const {key,params:p}=spec
+ $('traceLabel').textContent=key==='trace'?'编辑草图 / 照片':'手绘 / 照片建模'
+ $('meshSplit').hidden=key!=='mesh'
+ if(key==='mesh'){
+  const list=$('meshParts'),parts=model.components
+  $('splitMesh').hidden=!!parts;list.hidden=!parts
+  $('meshInfo').textContent='按共边连接拆分闭合网格。已连成一体的结构无法自动拆开。'
+  if(parts){
+   list.replaceChildren(new Option('全部零件 · '+parts.length+' 件',''))
+   parts.forEach((part,i)=>list.add(new Option((i+1)+'  '+part.name+'  /  '+part.size.join(' × ')+' mm',i)))
+   list.value=p.part??''
+   $('meshInfo').textContent=parts.length===1?'仅找到一个独立实体。':p.part==null?'选择零件后可单独导出。缩放比例对整个样例生效。':'当前零件已居中落床。模型文件只导出所选件，设计 JSON 保留完整样例。'
+  }
+ }
+ if(key==='trace'){
+  const name=p.points?'标尺长度':'实体总宽'
+  param('params',name,p.mm,.1,2000,.1,mm=>change({...spec,params:{...p,mm}}))
+  const text=document.createElement('p');text.className='note'
+  text.textContent=p.rows.filter(r=>r.op==='add').length+' 个实体轮廓 · '+p.rows.filter(r=>r.op==='cut').length+' 处贯穿切除。点击「编辑草图 / 照片」调整孔位和高度。'
+  const btn=document.createElement('button');btn.className='plain';btn.textContent='新建空白草图';btn.onclick=()=>tracer.open()
+  $('params').append(text,btn)
+ }
+}
+function panel(){
+ $('params').replaceChildren()
+ if(spec.key==='custom'){
+  let ta=document.createElement('textarea');ta.value=JSON.stringify(spec.params,null,2)
+  let btn=document.createElement('button');btn.textContent='应用分层';btn.onclick=()=>{try{change({...spec,params:JSON.parse(ta.value)},true)}catch{say('请检查 JSON 格式',true)}}
+  $('params').append(ta,btn)
+ }
+ for(let [k,[label,d,a,b,s]] of Object.entries(fields(spec.key)))param('params',label,spec.params[k],a,b,s,v=>change({...spec,params:{...spec.params,[k]:v}},false))
+ reconstructionPanel()
+ multi.panel(spec.params,model.multiview,photoAssembly)
+ $('prompt').placeholder=({multiview:'在右侧选择零件并修改尺寸',trace:'点击「编辑草图 / 照片」修改轮廓',tray:'试试「宽 180，壁厚 3，分成 4 格」',mount:'试试「板厚 5，孔径 6」',spacer:'试试「外径 30，内径 12」',hinge:'试试「间隙 0.4，销轴直径 5」',mesh:'试试「缩放 120」'})[spec.key]||'编辑右侧分层 JSON，或交给 Agent 修改'
+ $('reset').disabled=['mesh','trace','multiview'].includes(spec.key)
+}
+const beam={L:80,b:20,h:5,F:5,E:2500}
+function calc(){
+ let {L,b,h,F,E}=beam,s=6*F*L/(b*h*h),d=4*F*L**3/(E*b*h**3)
+ $('stress').textContent=Object.values(beam).every(v=>v>0&&Number.isFinite(v))?'根部名义弯应力 '+s.toFixed(2)+' MPa · 端部挠度 '+d.toFixed(3)+' mm'+(d>L/10||L/h<10?'\n超出细长梁或小挠度近似范围，请勿采用。':''):'请输入有效正数'
+}
+for(let [k,label,max] of [['L','长度 mm',300],['b','宽度 mm',100],['h','厚度 mm',30],['F','端力 N',100],['E','模量 MPa',5000]])param('beam',label,beam[k],.1,max,.1,v=>{beam[k]=v;calc()})
+calc()
+function showDimensions(){
+ const size=photoAssembly?new T.Box3().setFromObject(group).getSize(new T.Vector3()).toArray().map(n=>Number(n.toFixed(3))):model.stats.size
+ $('dimensions').textContent=(photoAssembly?'装配 ':'')+size.join(' × ')+' mm'
+}
+function report(){
+ let s=model.stats
+ showDimensions();$('counter').textContent=s.parts+' 件 · '+s.faces.toLocaleString()+' 面'
+ $('volume').textContent=s.volume+' cm³'
+ $('closed').textContent=s.closed?'边界闭合':'需修复';$('closed').classList.toggle('warn',!s.closed)
+ $('fits').textContent=s.fits===null?'待核对':s.fits?'尺寸适配':'超出范围';$('fits').classList.toggle('warn',!s.fits)
+ $('warn').textContent=s.warnings.join('\n')
+ $('stats').textContent=[(model.multiview?'打印布局 ':'')+s.size.join(' × ')+' mm',$('counter').textContent,$('closed').textContent+' · '+$('fits').textContent].join('\n')
+ $('report').textContent='';$('slice').disabled=$('bambu').disabled=!profile.installed||s.fits===false
+ nodes('parts',model.parts.map(p=>p.name+' × 1'));nodes('steps',model.steps||templates[spec.key]?.steps||['核对单位和摆放方向。','检查每一层轮廓与支撑，先做小样。'],'li')
+ notes()
+}
+async function api(action,data){
+ let r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':token},body:JSON.stringify(data)})
+ if(!r.ok)throw Error((await r.json()).error||'工作台连接失效，请刷新')
+ return r.headers.get('Content-Type').includes('json')?r.json():r.blob()
+}
+function sync(){$('undo').disabled=!past.length;$('redo').disabled=!future.length}
+function push(){if(spec){past.push({...spec,notes:spec.notes?.slice()});if(past.length>24)past.shift();future=[];sync()}}
+async function change(next,reset=true,history=true,strict=false){
+ let id=++seq
+ try{
+  if(!Object.hasOwn(templates,next.key)&&!Object.hasOwn(labels,next.key))throw Error('无法识别设计类型')
+  next={...next,params:{...defaults(next.key),...next.params}}
+  if(next.notes&&(!Array.isArray(next.notes)||next.notes.some(n=>!Array.isArray(n.xyz)||n.xyz.length!==3||!n.xyz.every(Number.isFinite)||!Number.isInteger(n.part)||typeof n.text!=='string')))throw Error('标注格式错误')
+  let m=demo?examples[next.key]:await api('preview',next)
+  if(id!==seq)return
+  if(history)push()
+  spec=next;model=m;photoAssembly=!!(m.multiview&&m.parts.length>1)
+  if(next.key==='mesh'&&!$('choose').querySelector('[value="mesh"]'))$('choose').add(new Option(labels.mesh,'mesh'))
+  const photoOption=$('choose').querySelector('[value="multiview"]')
+  if(photoOption)photoOption.textContent=m.multiview?.orbit?'视频环拍重建':labels.multiview
+  $('choose').value=next.key
+  $('pins').replaceChildren()
+  buildMeshes(reset);panel();report();sync()
+ }catch(e){if(strict)throw e;if(id===seq){say(e.message,true);if(spec){$('choose').value=spec.key;panel()}}}
+}
+$('undo').onclick=()=>{if(past.length){future.push(spec);change(past.pop(),true,false)}}
+$('redo').onclick=()=>{if(future.length){past.push(spec);change(future.pop(),true,false)}}
+$('reset').onclick=()=>change({key:spec.key})
+$('choose').onchange=e=>{if(e.target.value==='multiview'){$('choose').value=spec.key;multi.open()}else if(e.target.value==='trace'){$('choose').value=spec.key;tracer.open()}else if(e.target.value==='mesh'){$('choose').value=spec.key;$('file').click()}else{change({key:e.target.value});tab('edit')}}
+$('command').onsubmit=e=>{
+ e.preventDefault();let text=$('prompt').value.trim()
+ let key=/合页|铰链/.test(text)?'hinge':/垫圈|垫片/.test(text)?'spacer':/安装板|孔板/.test(text)?'mount':/收纳|托盘/.test(text)?'tray':spec.key
+ let p=key===spec.key?{...spec.params}:defaults(key),hits=[]
+ const alias={width:'总宽|宽度|宽|长',depth:'进深|深度|深',height:'总高|高度|高|厚度|厚',base:'底厚',wall:'壁厚',cells:'分格数量|分成|格数',radius:'外圆角半径|圆角半径|圆角',thickness:'板厚|页片厚度|厚度|厚',hole:'通孔直径|孔径',inset:'孔心距边|边距',length:'轴向长度|长度|长',wing:'单页宽度|页宽|宽',gap:'单边间隙|间隙',pin:'销轴直径|销径'}
+ for(let [k,[label]] of Object.entries(fields(key))){
+  let match=text.match(new RegExp('(?<!壁|底|板)(?:'+(alias[k]||label.split(' ')[0])+')\\s*(?:改成|改为|设为|调到|为|=|：|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(厘米|cm)?','i'))
+  if(k==='cells'&&!match)match=text.match(/(\d+)\s*格/)
+  if(match){p[k]=+match[1]*(match[2]?10:1);hits.push(label+' '+p[k])}
+ }
+ if(!hits.length&&key===spec.key)return say('本地仅识别模板和尺寸。复杂要求请直接发给 Codex 或其他 Agent。',true)
+ say('识别到 '+(hits.join('，')||templates[key].name));change({...key===spec.key?spec:{},key,params:p});$('prompt').value=''
+}
+function download(name,blob){
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+for(let [id,action] of Object.entries({three:'3mf',stl:'stl',step:'step',save:'save',bambu:'open',slice:'slice'}))$(id).onclick=async()=>{
+ if(busy||!model)return
+ let current=spec;busy=true;let el=$(id),orig=el.innerHTML;el.disabled=true;el.textContent='处理中…'
+ try{
+  let data=demo?new Blob([Uint8Array.from(atob(model.files[action]),c=>c.charCodeAt(0))]):await api(action,current)
+  if(data instanceof Blob)download(current.key+'.'+action,data)
+  else if(action==='slice'){
+   let text=[data.printer,data.process,data.filament,...data.preview.map(p=>p.layers+' 层 · '+p.filament_g+' g · '+p.estimate),...data.warnings,'未发送打印'].join('\n')
+   if(spec===current)$('report').textContent=text;else say('上个版本的切片报告已保存')
+  }else say(action==='open'?'已请求打开几何模型，请在拓竹核对预设。':'版本已保存到 '+data.path)
+ }catch(e){say(e.message,true)}finally{busy=false;el.innerHTML=orig;el.disabled=(id==='slice'||id==='bambu')&&(!profile.installed||model.stats.fits===false)}
+}
+$('json').onclick=()=>download(spec.key+'.json',new Blob([JSON.stringify(spec,null,2)]))
+$('guide').onclick=()=>download(spec.key+'.txt',new Blob([[$('choose').selectedOptions[0].text,$('dimensions').textContent,$('parts').innerText,$('steps').innerText,$('warn').textContent,$('pinlist').textContent].join('\n')]))
+async function applyViews(params,reset){
+ await change({key:'multiview',params},reset,true,true)
+ tab('edit')
+ if(innerWidth<=720)window.scrollTo(0,0)
+}
+const orbit=createOrbit({api,token,apply:applyViews})
+const multi=createMultiview({
+ api,download,orbit,apply:applyViews,
+ layout(on){
+  photoAssembly=on;buildMeshes(true);showDimensions()
+  $('mvAssemble').classList.toggle('on',on)
+  $('mvBed').classList.toggle('on',!on)
+ }
+})
+const tracer=createTracer({
+ api,
+ apply:async (next,editing)=>{
+  if(editing&&spec.notes?.length)next.notes=spec.notes
+  await change(next,true,true,true)
+  if(next.notes?.length)say('已保留原标注。轮廓发生变化，请复核标注位置。')
+  tab('edit')
+  if(innerWidth<=720)window.scrollTo(0,0)
+ },
+ reference:src=>{$('ref').querySelector('img').src=src;$('ref').hidden=false}
+})
+$('startTrace').onclick=()=>tracer.open(spec?.key==='trace'?spec.params:null)
+$('splitMesh').onclick=()=>change({...spec,notes:[],params:{...spec.params,split:true,part:null}})
+$('meshParts').onchange=e=>change({...spec,notes:[],params:{...spec.params,part:e.target.value===''?null:+e.target.value}})
+$('meshOutline').onclick=()=>{try{tracer.outline(model)}catch(e){say(e.message,true)}}
+function loadMesh(blob,format,split=false){
+ const reader=new FileReader()
+ reader.onload=()=>{tab('edit');change({key:'mesh',format,data:reader.result.split(',')[1],params:{split}})}
+ reader.onerror=()=>say('无法读取模型',true)
+ reader.readAsDataURL(blob)
+}
+$('splitExample').onclick=async()=>{
+ try{loadMesh(await api('3mf',{key:'hinge'}),'3mf',true)}catch(e){say(e.message,true)}
+}
+$('load').onclick=()=>$('file').click()
+$('dismiss').onclick=()=>{$('ref').hidden=true;$('ref').querySelector('img').removeAttribute('src')}
+$('file').onchange=async e=>{
+ let f=e.target.files[0];e.target.value='';if(!f)return
+ try{
+  let format=f.name.split('.').pop().toLowerCase()
+  if(['mov','mp4','m4v'].includes(format))return orbit.open(null,f)
+  if(f.size>(format==='json'?46:32)*1024*1024)throw Error('文件超过 32 MB')
+  if(['jpg','jpeg','png','webp'].includes(format))return tracer.photo(f)
+  if(format==='json'){tab('edit');return change(JSON.parse(await f.text()))}
+  if(!['3mf','stl'].includes(format))throw Error('请使用未切片的 3MF、STL、设计 JSON、图片或环拍视频')
+  loadMesh(f,format)
+ }catch(err){say(err.message,true)}
+}
+change(window.boot.spec)

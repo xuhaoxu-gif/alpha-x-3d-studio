@@ -1,0 +1,17 @@
+{
+  "name": "alpha-x-3d-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local 3D modelling and printable parts from sketches, photos and orbit videos",
+  "license": "MIT",
+  "author": "Harris (Alpha X Lab)",
+  "scripts": {
+    "build": "esbuild web/app.js --bundle --minify --outfile=web/studio.js"
+  },
+  "dependencies": {
+    "three": "0.183.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

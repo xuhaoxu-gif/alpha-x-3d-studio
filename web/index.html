@@ -1,0 +1,312 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Alpha-X · 3D Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1b2834;background:white;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--blue:#175eda;--line:#e1e6ea;--muted:#62717e;font-variant-numeric:tabular-nums}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button,select,input[type=number],textarea{background:white;border:1px solid var(--line);border-radius:8px;padding:9px 12px;outline-color:var(--blue)}button{display:inline-flex;justify-content:center;align-items:center;gap:6px;white-space:nowrap;font-weight:500}button:hover{background:#edf3fd;color:var(--blue)}button:disabled{opacity:.44;cursor:default}.primary{background:var(--blue);color:white;border-color:transparent}.primary:hover{background:#134aad;color:white}.row,header,.group,nav,.bar,.line{display:flex;align-items:center;gap:9px}header,.line{justify-content:space-between}header{height:66px;padding:0 22px;border-bottom:1px solid var(--line)}header strong{font-size:18px;letter-spacing:-.45px}header small{border-left:1px solid var(--line);padding-left:16px;margin-left:8px}.logo{background:#155bda;color:white;width:34px;height:34px;border-radius:10px;display:grid;place-items:center}svg{width:18px;height:18px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.logo svg{width:25px;height:25px}main{display:grid;grid-template-columns:minmax(0,1fr) 342px;height:calc(100dvh - 66px)}#scene{position:relative;overflow:hidden;background:radial-gradient(ellipse at 45% 28%,#fafbfd,#e4eaf0)}#view{width:100%;height:100%;display:block;touch-action:none}.float{position:absolute;z-index:2}#top{left:21px;top:20px;right:21px;justify-content:space-between;flex-wrap:wrap}#choose{font-weight:600;min-width:166px}#toolbar,.float select,#command,#assembly,#ref{box-shadow:0 3px 11px #283c5010;border:1px solid #d4dce4;background:#fffffff5;border-radius:11px}.group{gap:0;padding:3px}.group button,nav button{background:transparent;border:none}.group button{padding:8px 10px}.group button.on,nav button.on{background:#e7f0ff;color:var(--blue)}#command{bottom:53px;left:50%;transform:translateX(-50%);width:min(530px,93%);padding:7px 8px 7px 16px}#command input{min-width:0;flex:1;border:0;background:none;outline:none;padding:6px 0}#command svg{color:#175eda}#command button{padding:8px}#command button svg{color:white}#bottom{bottom:17px;left:22px;right:22px;color:#536777;font-size:12px}#assembly{right:22px;top:76px;padding:10px;font-size:12px}#ref{position:absolute;left:20px;top:80px;padding:5px}#ref img{display:block;max-width:180px;max-height:155px}#ref button{position:absolute;right:3px;top:3px;padding:4px}aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-height:0}#inspector{flex:1;overflow:auto;padding:0 20px 14px}nav{padding:15px 20px 14px;gap:4px;border-bottom:1px solid var(--line)}nav button{flex:1;padding:8px 4px;font-weight:600}h3{font-size:14px;margin:18px 0 14px}small,.note{color:var(--muted);font-size:12px;line-height:1.65}.note{white-space:pre-wrap;overflow-wrap:anywhere}input[type=number]{width:77px;text-align:right;padding:7px 8px;background:#f7f9fc}input[type=range]{width:100%;min-width:35px;accent-color:var(--blue);height:4px;cursor:pointer}.param{display:grid;grid-template-columns:84px minmax(45px,1fr) 77px;align-items:center;gap:13px;margin:0 0 12px;font-size:13px}.param:last-child{margin-bottom:2px}.sep{border-top:1px solid var(--line);margin:18px 0 0}.dots button{padding:0;border-radius:50%;width:23px;height:23px;border:2px solid white;outline:1px solid #d2d9df}.dots button.active{outline:2px solid var(--blue)}.line{line-height:2.1;font-size:13px}.dim{color:var(--muted)}footer{padding:16px 20px 19px;border-top:1px solid var(--line);background:#fbfcfd}.wide{width:100%}footer button,.bar button{flex:1}footer .primary{font-size:14px;padding:11px 10px}footer .row{margin-top:10px}.status:before{content:'';display:inline-block;border-radius:50%;width:7px;height:7px;margin-right:7px;background:#17a36e}.status.warn:before{background:#e99b29}#msg{left:50%;bottom:121px;transform:translateX(-50%);padding:11px 17px;background:#152434f2;color:white;border-radius:10px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}#msg.error{background:#9b341e}#warn{color:#955319}#report{margin:12px 0;color:#215885}.plain{background:none;border:0;font-size:12px;padding:3px;color:var(--blue)}ol{padding-left:19px;font-size:13px;line-height:1.75}li{margin-bottom:7px}textarea{width:100%;font:12px monospace;height:162px}details{margin:16px 0}summary{cursor:pointer;font-weight:600}#pins{position:absolute;inset:0;pointer-events:none}#pins span{position:absolute;transform:translate(-4px,-4px);color:white;background:#1a467c;border-radius:5px;padding:3px 6px;font-size:11px}#pinlist{word-break:break-word}#mode{font-size:12px;color:#50657a}.label{font-size:12px;color:#3e566b}#dimensions{font-weight:600}button:focus-visible{outline:2px solid #2882ed}[hidden]{display:none!important}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr) 309px}header small,.hint{display:none}#top{left:12px;right:12px;top:12px}#toolbar button{padding:7px}#assembly{top:111px;right:10px}}
+@media(max-width:720px){header{padding:0 12px;height:56px}header strong{font-size:15px}header button{font-size:12px;padding:7px}header .row{gap:5px}.logo{width:28px;height:28px}.logo svg{width:21px;height:21px}main{display:block;height:auto}#scene{height:55dvh;min-height:370px}aside{border:0}#inspector{overflow:visible}#command{bottom:38px;font-size:13px}#bottom{bottom:9px;left:14px;right:14px}#choose{min-width:125px;padding:7px;font-size:13px}#toolbar button{padding:6px}#toolbar svg{width:15px}#assembly{top:58px}#msg{width:90%;bottom:100px}#ref img{max-width:106px}nav{padding-top:10px}#mode{display:none}}
+#traceEntry{margin-top:17px;gap:7px}#traceEntry button{padding:10px 6px;font-size:13px}
+#startTrace{flex:1.6;color:var(--blue);border-color:#c7dbff;background:#f1f6ff}
+#startTrace:hover{background:#e4efff}#meshSplit select{width:100%;margin:8px 0}#meshSplit button{margin-top:8px}
+#tracer{width:min(1140px,96vw);padding:0;max-width:none;max-height:95dvh;border:0;border-radius:16px;color:inherit;box-shadow:0 20px 80px #0f243443}
+#tracer::backdrop{background:#13293e75;backdrop-filter:blur(3px)}
+.trHead,.trFoot,.trBase,.trLine{justify-content:space-between}
+.trHead,.trFoot{padding:14px 20px;background:white}
+.trHead{border-bottom:1px solid var(--line)}.trHead strong{font-size:17px}.trHead small{margin-left:15px}
+#trClose{font-size:22px;line-height:1;padding:5px 9px;border:0}
+.trBody{display:grid;grid-template-columns:minmax(0,1fr) 314px;grid-template-rows:minmax(0,1fr);height:min(680px,calc(95dvh - 137px));overflow:auto}
+.trBoard{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:15px 18px;background:#f3f6fa;gap:12px}
+.trPaper{display:grid;place-items:center;min-height:0}
+#trCanvas{height:auto;width:100%;max-width:max(330px,calc(142dvh - 400px));touch-action:none;cursor:crosshair;background:white;box-shadow:0 0 0 1px #cbd6e2;border-radius:6px;display:block}
+.trTools{flex-wrap:wrap;font-size:13px;gap:7px}.trTools .group{background:white;border:1px solid var(--line);border-radius:10px}.trTools .row{margin-left:auto;gap:4px}
+.trTools button,.trTools select{padding:7px 9px}.trTools button svg{height:15px}
+.trSettings{padding:16px 17px;min-height:0;overflow:auto;border-left:1px solid var(--line);font-size:13px}
+.trSettings h3{margin:15px 0 9px}.trSettings .bar button{padding:9px 7px}
+.trLine{display:flex;gap:9px;margin:7px 0;align-items:center}
+.trLine input[type=number]{width:90px}.trLine input[type=range]{flex:1}
+.trLine select,.trLine button:not(.plain){padding:6px 10px}
+#trImage{border-bottom:1px solid var(--line);padding:5px 0 4px}
+#trValue{min-width:28px}.trSettings p{margin:6px 0}#trScaleHint{border-bottom:1px solid var(--line);padding-bottom:12px}
+.trItem{display:grid;grid-template-columns:1fr 70px 59px 22px;align-items:center;gap:4px;padding:6px 4px;border-radius:8px;border:1px solid transparent}
+.trItem.chosen{background:#f0f6ff;border-color:#c2d9fb}
+.trItem button{border:0;background:transparent;padding:2px;text-align:left;display:block;font-size:13px}
+.trItem button:last-child{text-align:center;color:#657586;font-size:17px}
+.trItem input[type=number],.trItem select{padding:6px 2px;width:100%;font-size:12px;background:white}
+.trItem button small{display:block;font-size:10px;letter-spacing:-.2px}
+.trItem[data-op=cut] button:first-child{color:#bd521a}.trItem[data-op=add] button:first-child{color:#175eda}
+.trFoot{border-top:1px solid var(--line)}.trFoot .primary{padding:10px 18px}
+#trStatus.err{color:#ad3a19}#trStatus{max-height:60px;overflow:auto}
+@media(max-width:900px){.trBoard{padding:10px}.trBody{grid-template-columns:minmax(0,1fr) 292px}.trSettings{padding:13px 10px}.trTools .group button,.trTools select{padding:7px}}
+@media(max-width:760px),(max-height:560px){
+ #tracer{width:100%;max-height:100dvh;border-radius:0}.trHead{padding:8px 14px}.trHead small{display:none}
+ .trBody{display:block;height:calc(100dvh - 114px)}.trFoot{padding:9px 12px}.trSettings{border:0;padding:12px 16px}
+ .trTools{gap:4px}.trTools .group{padding:2px}.trTools .group button{padding:7px 6px}.trTools button{padding:7px 6px}
+ .trBoard{gap:8px}.trTools select{padding:6px 4px}#trCanvas{max-width:100%}
+ .trFoot .primary{padding:10px}#trStatus{max-height:42px;line-height:1.4}
+}
+@media(max-width:430px){header strong{font-size:13px;white-space:nowrap}header .logo{width:24px;height:24px}header button{gap:3px;padding:7px 5px}header button svg{width:15px}}
+@media(max-width:370px){header{padding:0 8px}header button svg{display:none}header strong{font-size:12px}#traceEntry button{font-size:12px}}
+#startMulti,#startOrbit{margin-top:8px;border-color:#c7dbff;background:#f1f6ff;color:var(--blue);font-size:13px;padding:10px}
+#startMulti:hover,#startOrbit:hover{background:#e4efff}
+#mvDialog{width:min(1050px,96vw);max-width:none;max-height:96dvh;padding:0;border:none;border-radius:16px;box-shadow:0 20px 80px #13293e44;color:inherit}
+#mvDialog::backdrop{background:#13293e75;backdrop-filter:blur(3px)}
+.mvTop,.mvFooter,.mvHead,.mvField{justify-content:space-between}
+.mvTop,.mvFooter{padding:14px 20px}.mvTop{border-bottom:1px solid var(--line)}.mvTop strong{font-size:17px}.mvTop small{margin-left:15px}
+#mvClose{padding:5px 9px;font-size:22px;border:0;line-height:1}
+.mvBody{display:grid;grid-template-columns:minmax(0,1fr) 282px;max-height:calc(96dvh - 138px);overflow:auto}
+#mvCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:17px;background:#f2f6fa;align-content:center}
+.mvCard{display:flex;flex-direction:column;gap:7px;background:white;border-radius:12px;border:1px solid #d6dfe8;padding:12px;min-width:0}
+.mvHead b{font-size:14px}.mvCard .mvHead span{color:#42627e;font-size:12px}
+.mvSlot{padding:0;width:100%;min-height:126px;position:relative;flex:1;border:1px dashed #b6c9df;background:#f7fafe;overflow:hidden;flex-direction:column;color:#205ba3}
+.mvSlot canvas{width:100%;height:clamp(138px,21dvh,206px);object-fit:contain;display:block}
+.mvSlot.filled{border:1px solid var(--line);background:white}.mvSlot span{font-size:26px}
+.mvCard .row{gap:6px}.mvBar{min-height:24px;font-size:12px}.mvBar label{white-space:nowrap;display:flex;align-items:center}
+.mvBar input[type=range]{min-width:30px;flex:1}.mvBar output{color:var(--muted);font-size:11px;min-width:24px}.mvCard .error,#mvStatus.error,#mvFeedback{color:#aa3f20}
+.mvSettings{padding:18px;border-left:1px solid var(--line);font-size:13px}
+.mvSettings h3{margin:15px 0 9px}.mvSettings p{margin:8px 0}.mvAuto{display:flex;align-items:center;gap:5px}
+.mvField{display:flex;align-items:center;gap:7px;font-size:13px;margin:8px 0}
+.mvField select,.mvField input[type=number]{padding:6px 8px;width:116px}
+.mvFooter{border-top:1px solid var(--line)}.mvFooter button{padding:10px 16px}.mvFooter .note{max-height:48px;overflow:auto}
+#mvPanel{font-size:13px}#mvPanel .note{margin:6px 0}#mvSummary{font-variant-numeric:tabular-nums}
+#mvLayout{border:1px solid var(--line);border-radius:10px;margin:9px 0}#mvLayout button{flex:1}
+#mvAlert{color:#915a19}#mvPick{margin-bottom:6px;max-width:100%;min-width:0}
+#mvPanel details{margin:13px 0}#mvPanel .bar{gap:7px;margin-top:9px}
+.mvPlaneRow{gap:6px;margin:8px 0}.mvPlaneRow>*{flex:1;min-width:0}.mvPlaneRow select{padding:7px 4px}
+#mvName{min-width:0;width:65%;border-radius:7px;background:#f7f9fc;border:1px solid var(--line);padding:7px}
+.mvNumbers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;color:var(--muted);font-size:12px}
+.mvNumbers input[type=number]{width:100%;margin-top:4px;color:#162738}
+#mvPanel #mvPack{margin-top:5px;color:#175eda}
+@media(max-width:880px){.mvBody{grid-template-columns:minmax(0,1fr) 245px}#mvCards{padding:9px;gap:8px}.mvCard{padding:8px}.mvBar{flex-wrap:wrap}.mvSettings{padding:12px}}
+@media(max-width:760px){
+ #mvDialog{width:100%;max-height:100dvh;border-radius:0}.mvTop{padding:8px 13px}.mvTop small{display:none}.mvFooter{padding:9px 12px}
+ .mvBody{display:block;max-height:calc(100dvh - 118px)}.mvSettings{border:0}.mvCard .mvHead{flex-wrap:wrap}
+ .mvSlot{min-height:96px}.mvSlot canvas{height:112px}.mvSlot small{white-space:normal}
+ .mvBar input[type=range]{max-width:100%}.mvFooter button{padding:9px}.mvSlot{font-size:12px}
+}
+
+#orbitDialog{width:min(1150px,96vw);max-width:none;max-height:95dvh;padding:0;border:none;border-radius:16px;box-shadow:0 20px 80px #13293e44;color:inherit}
+#orbitDialog[open]{display:flex;flex-direction:column}
+#orbitDialog::backdrop{background:#13293e75;backdrop-filter:blur(3px)}
+#orbitClose{padding:5px 9px;font-size:22px;border:0;line-height:1}
+#orbitBody{display:grid;grid-template-columns:minmax(0,1fr) 296px;min-height:0;height:min(690px,calc(95dvh - 136px))}
+#orbitBody>.mvSettings,#orbitBoard{overflow:auto}
+#orbitBoard{background:#f2f6fa;padding:16px}
+#orbitSource{flex-wrap:wrap;gap:8px;font-size:13px}
+#orbitSource button{padding:9px 11px}
+#orbitEmpty{padding:30px 12px;text-align:center;margin:5% auto;max-width:445px}
+#orbitEmpty svg{width:min(90%,300px);height:auto;display:block;margin:0 auto 15px}
+#orbitEmpty b{font-size:17px}#orbitEmpty p{font-size:14px}
+#orbitPreview video{display:block;max-height:240px;width:100%;margin:10px auto;border-radius:10px;background:#172332}
+#orbitBoard summary,#orbitBody summary{font-size:13px;font-weight:500;cursor:pointer}
+#orbitBoard details{margin:12px 0;color:#425b77}
+#orbitFrames{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:9px}
+.orbitCard{min-width:0;padding:7px;background:white;border:1px solid #dbe3eb;border-radius:10px}
+.orbitCard:has(input:invalid){border-color:#bf6236}
+.orbitCard.excluded canvas{opacity:.35}
+.orbitCard canvas{width:100%;height:clamp(78px,10dvh,87px);object-fit:contain;display:block;background:#f7f9fc;border-radius:5px}
+.orbitCard .row{justify-content:space-between;gap:3px;margin-top:6px;font-size:12px}
+.orbitCard label{display:flex;align-items:center;gap:2px}
+.orbitCard input[type=number]{padding:5px 2px;width:66px;font-size:13px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+.orbitCard input::-webkit-inner-spin-button{appearance:none}
+.orbitCard input[type=checkbox]{margin:1px 3px 1px 0;width:16px;height:16px}
+#orbitStats{font-size:13px;color:#365e80;margin:12px 0 7px}
+#orbitWarnings:empty{display:none}#orbitTiming{color:#17589e}#orbitWarnings,#orbitStatus.error{color:#a4411b}
+#orbitTopView{width:100%;height:92px;object-fit:contain;display:block;background:#f6f8fc;border-radius:8px;margin:8px 0}
+#orbitBody .mvAuto{margin-top:8px}
+#orbitBody .mvSettings h3:first-child{margin-top:0}
+#orbitDialog .mvFooter{flex-wrap:nowrap}
+#orbitOptions{padding:10px 0;border-block:1px solid var(--line);margin:12px 0}
+#orbitOptions .mvField input{width:103px}
+#orbitRescan{margin-top:10px}
+#orbitBusy{width:100%;accent-color:var(--blue)}
+@media(max-width:930px){#orbitBody{grid-template-columns:minmax(0,1fr) 252px}#orbitBoard{padding:12px}}
+@media(max-width:760px),(max-height:540px){
+ #orbitDialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ #orbitBody{display:block;overflow:auto;flex:1}
+ #orbitBody>.mvSettings,#orbitBoard{overflow:visible}
+ #orbitFrames{grid-template-columns:repeat(2,minmax(0,1fr));max-height:42dvh;overflow:auto;gap:6px}
+ #orbitEmpty{margin:auto;padding:12px 3px}#orbitEmpty svg{width:175px;margin-bottom:5px}
+ #orbitEmpty p{font-size:13px}#orbitBoard{padding:10px}
+ #orbitBody .mvSettings{padding:14px}
+ .orbitCard{padding:5px}.orbitCard input[type=number]{width:56px}
+ #orbitSource button{padding:9px}
+}
+</style></head>
+<body><header><div class="row"><div class="logo"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V15"/></svg></div><strong>Alpha-X <span style="font-weight:450">3D Studio</span></strong><small id="mode">本机工作台</small></div><div class="row"><button id="load" data-i="import">导入</button><button id="save" data-i="save">保存版本</button><button id="export" class="primary" data-i="download">导出</button></div></header>
+<main><section id="scene"><canvas id="view"></canvas><div id="pins"></div>
+<div id="top" class="float row"><select id="choose" aria-label="选择模型"></select><div class="group" id="toolbar"><button id="undo" title="撤销" data-i="undo"></button><button id="redo" title="重做" data-i="redo"></button><button id="fit" title="恢复视角" data-i="fit"></button><button id="plan" title="俯视" data-i="plan"></button><button id="edges" title="线框" data-i="edges"></button><button id="pin" title="标注模型" data-i="pin"></button></div></div>
+<div class="float row" id="assembly" hidden><span>装配</span><input type="range" min="0" max="180" value="90" id="angle" aria-label="合页角度"><span id="deg">90°</span><button id="resetAngle" class="plain">铺板</button></div>
+<div id="ref" hidden><img alt="参考图"><button id="dismiss">×</button></div>
+<div class="float" id="msg" role="status" hidden></div>
+<form class="float row" id="command"><svg viewBox="0 0 24 24"><path d="m12 4 2.2 6.8L21 13l-6.8 2.2L12 22l-2.2-6.8L3 13l6.8-2.2zM5 2v5M2.5 4.5h5"/></svg><input id="prompt" autocomplete="off" aria-label="文字调整参数" placeholder="试试「宽 180，壁厚 3，分成 4 格」"><button class="primary" title="应用尺寸" data-i="up"></button></form>
+<div class="float line" id="bottom"><span id="dimensions"></span><span class="hint">拖动旋转 · 滚轮缩放 · 右键平移</span><span id="counter"></span></div></section>
+<aside><nav><button data-tab="edit" class="on">设计</button><button data-tab="test">检查</button><button data-tab="build">制作</button></nav>
+<div id="inspector"><section id="edit"><div class="bar" id="traceEntry"><button id="startTrace"><svg viewBox="0 0 24 24"><path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5M14 21h7"/></svg><span id="traceLabel">手绘 / 照片建模</span></button><button id="splitExample">拆解样例</button></div><button id="startMulti" class="wide"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>多角度照片建模</button><button id="startOrbit" class="wide"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>视频环拍建模</button><div class="line"><h3>尺寸参数 <small> / mm</small></h3><button id="reset" class="plain">恢复默认</button></div><div id="params"></div>
+<section id="mvPanel" hidden>
+  <div class="row mvHead"><b id="mvHeading">四视图重建</b><button class="plain" id="mvRevise">调整视图</button></div>
+  <div id="mvSummary" class="note"></div>
+  <div class="group" id="mvLayout"><button id="mvAssemble">装配预览</button><button id="mvBed">平铺打印</button></div>
+  <div id="mvAlert" class="note"></div>
+  <details id="mvCuts">
+    <summary>调整切面</summary>
+    <p class="note">X 从左起，Y 从正面起，Z 从底部起。切面贯穿整体。重新分件会重置单件修改，主界面可撤销。</p>
+    <div id="mvPlanes"></div>
+    <div class="row mvPlaneRow"><select id="mvAxis" aria-label="切面方向"><option value="z">Z 高度</option><option value="x">X 宽度</option><option value="y">Y 进深</option></select><input id="mvAt" type="number" min=".01" step="any" aria-label="切面位置" placeholder="mm"><button id="mvCut">添加</button></div>
+    <div class="bar"><button id="mvNone">取消切面</button><button id="mvSuggest">自动试拆</button></div>
+  </details>
+  <select class="wide" id="mvPick" aria-label="选择四视图零件"></select>
+  <div id="mvEditor" hidden>
+    <label class="mvField">零件名称<input type="text" maxlength="32" id="mvName"></label>
+    <div class="mvNumbers"><label>宽 X<input type="number" id="mvX" min=".01" step="any"></label><label>深 Y<input type="number" id="mvY" min=".01" step="any"></label><label>高 Z<input type="number" id="mvZ" min=".01" step="any"></label></div>
+    <details id="mvOffsetSettings"><summary>装配偏移</summary>
+      <p class="note">尺寸围绕原中心修改。偏移只影响装配预览，X 向右，Y 向后，Z 向上。</p>
+      <div class="mvNumbers"><label>偏移 X<input id="mvShiftX" type="number" step="any"></label><label>偏移 Y<input id="mvShiftY" type="number" step="any"></label><label>偏移 Z<input id="mvShiftZ" type="number" step="any"></label></div>
+    </details>
+    <details id="mvBoreSettings"><summary>增加竖直通孔</summary>
+      <p class="note">孔心相对零件外框中心，X 向右，Y 向后。孔径填 0 取消。</p>
+      <div class="mvNumbers"><label>孔径<input id="mvBore" type="number" min="0" step="any"></label><label>孔心 X<input id="mvDX" type="number" step="any"></label><label>孔心 Y<input id="mvDY" type="number" step="any"></label></div>
+    </details>
+    <div class="bar"><button id="mvRestore">还原此件</button><button id="mvUpdate" class="primary">应用修改</button></div>
+    <p class="note">单件模式下，导出模型和试切片只处理这件。设计 JSON 和分件包保留全部零件。</p>
+  </div>
+  <button class="wide" id="mvPack" data-i="download">下载整件与分件包</button>
+  <div id="mvFeedback" class="note" role="status"></div>
+</section>
+<div id="meshSplit" hidden><button class="wide" id="splitMesh">拆解独立零件</button><select id="meshParts" aria-label="选择拆解零件" hidden></select><div id="meshInfo" class="note"></div><button class="wide" id="meshOutline">提取俯视轮廓</button></div>
+<div class="sep"></div><div class="line"><h3>预览颜色</h3><div id="colors" class="dots row"></div></div><div class="line"><span class="dim">实体体积</span><span id="volume"></span></div><div class="line"><span class="dim">网格检查</span><span id="closed" class="status"></span></div><div id="pinlist" class="note"></div>
+</section>
+<section id="test" hidden><h3>打印前检查</h3><div id="stats" class="note"></div><p id="warn" class="note"></p><button id="slice" class="wide primary">Bambu Studio 试切片</button><div id="report" class="note"></div><p class="note">采用机型默认工艺和耗材，仅验证临时切片。检查不覆盖自交、材料强度或真实装配公差。</p>
+<details><summary>矩形悬臂梁估算</summary><p class="note">独立计算示例。实心等截面梁一端固定、另一端集中加载。输入需自行测定，不适用于整件、分层和填充结构。</p><div id="beam"></div><p id="stress" class="note"></p><small>σ = 6FL / bh²　δ = 4FL³ / Ebh³<br>仅供小挠度趋势比较，须另做实物验证。</small></details></section>
+<section id="build" hidden><h3>导出模型</h3><div class="bar"><button id="three">3MF</button><button id="stl">STL</button><button id="step">STEP</button></div><p class="note">3MF 仅包含几何体，STL 按毫米导入。STEP 为三角面实体，保留分面，不含参数历史。</p><button id="json" class="wide">下载设计 JSON</button><h3>零件清单</h3><div id="parts"></div><h3>制作与装配</h3><ol id="steps"></ol><button id="guide" class="wide">下载制作说明</button></section></div>
+<footer><div class="line"><b id="printer"></b><span class="label" id="nozzle"></span></div><div class="line dim"><small id="bed"></small><span id="fits" class="status"></span></div><div class="row"><button id="bambu" class="primary" data-i="open">在 Bambu Studio 中打开</button></div></footer></aside></main>
+<dialog id="orbitDialog" aria-labelledby="orbitTitle">
+  <div class="mvTop row">
+    <div><strong id="orbitTitle">视频环拍建模</strong><small>本机解码 · 保存设计时只保留轮廓与参数</small></div>
+    <button id="orbitClose" aria-label="关闭环拍建模">×</button>
+  </div>
+  <div id="orbitBody">
+    <section id="orbitBoard">
+      <div id="orbitSource" class="row">
+        <input id="orbitFile" type="file" accept=".mp4,.mov,.m4v" hidden>
+        <button id="orbitChoose" class="primary">选择环拍视频</button>
+        <button id="orbitDemo">试用合成样例</button>
+        <label class="mvAuto" id="orbitOverlayLabel" hidden><input id="orbitOverlay" type="checkbox" checked>显示轮廓</label>
+      </div>
+      <div id="orbitEmpty">
+        <svg viewBox="0 0 300 160" aria-hidden="true" fill="none" stroke-linejoin="round">
+          <ellipse cx="150" cy="99" rx="125" ry="43" stroke="#89abd0" stroke-dasharray="4 5" stroke-width="2"/>
+          <path d="M97 78v22a53 17 0 0 0 106 0V78" fill="#4075bc"/><ellipse cx="150" cy="78" rx="53" ry="17" fill="#78a2dd"/>
+          <path d="M119 31v44a31 11 0 0 0 62 0V31" fill="#214b8a"/><ellipse cx="150" cy="31" rx="31" ry="11" fill="#6496d4"/>
+          <path d="M51 126c36 18 122 22 171 9l-12-4m12 4-8 9" stroke="#175eda" stroke-width="3" stroke-linecap="round"/>
+          <g transform="translate(15 67) rotate(-9 14 25)" stroke="#175eda" stroke-width="2.5"><rect width="31" height="54" rx="6" fill="white"/><circle cx="9" cy="10" r="4"/><path d="M11 47h9"/></g>
+        </svg>
+        <b>从正面出发，平视绕拍一圈</b>
+        <p class="note">让实物静止，放在与它颜色反差大的纯色背景前。手机保持同一高度和距离，匀速回到正面。物体四周留白，避免阴影、遮挡和变焦。</p>
+        <span class="note">MP4 / MOV / M4V · H.264 或 HEVC<br>2 至 120 秒 · 最高 4K · 512 MiB 以内</span>
+      </div>
+      <details id="orbitPreview" hidden><summary>回看视频与拍摄时间</summary><video id="orbitVideo" controls muted playsinline preload="metadata"></video><p class="note" id="orbitPlayback"></p></details>
+      <progress id="orbitBusy" hidden aria-label="正在处理"></progress>
+      <div id="orbitStats"></div>
+      <p class="note" id="orbitTiming" hidden></p>
+      <p class="note" id="orbitWarnings"></p>
+      <div id="orbitFrames"></div>
+      <p class="note" id="orbitHint" hidden>取消勾选可排除遮挡或误识别的画面。角度从正面 0° 沿绕行方向递增，可直接修改。至少保留 6 帧，相邻角度间隔须在 1° 到 90° 之间。</p>
+    </section>
+    <section class="mvSettings">
+      <h3>拍摄方向与比例</h3>
+      <label class="mvField">从正面先往<select id="orbitDirection"><option value="right">右侧绕行</option><option value="left">左侧绕行</option></select></label>
+      <label class="mvField">实测总宽 / mm<input id="orbitWidth" type="number" min="1" max="2000" step="any" required placeholder="必填"></label>
+      <label class="mvField">进深 / mm<input id="orbitDepth" type="number" min=".1" max="2000" step="any" placeholder="可估算"></label>
+      <label class="mvField">高度 / mm<input id="orbitHeight" type="number" min=".1" max="2000" step="any" placeholder="可估算"></label>
+      <div id="orbitScanSettings">
+        <label class="mvField">目标帧数<select id="orbitCount"><option>8</option><option>12</option><option selected>16</option><option>24</option></select></label>
+        <details id="orbitOptions"><summary>截取一圈、校准角度与背景</summary>
+          <p class="note">填入相对视频开头的秒数。起止画面都应正对实物。匀速绕行可留空三个途经时间。</p>
+          <label class="mvField">开始 / 秒<input type="number" id="orbitStart" min="0" max="120" step="any" placeholder="0"></label>
+          <label class="mvField">结束 / 秒<input type="number" id="orbitEnd" min="0" max="120" step="any" placeholder="视频末尾"></label>
+          <label class="mvAuto"><input type="checkbox" id="orbitCalibrate" checked>根据对称轮廓校准绕行速度</label>
+          <p class="note">手动填写任一方位时间后，优先按手动标记计算。</p>
+          <label class="mvField">90° 侧面 / 秒<input type="number" id="orbit90" min="0" max="120" step="any"></label>
+          <label class="mvField">180° 背面 / 秒<input type="number" id="orbit180" min="0" max="120" step="any"></label>
+          <label class="mvField">270° 另一侧 / 秒<input type="number" id="orbit270" min="0" max="120" step="any"></label>
+          <label class="mvField">背景色差<input id="orbitThreshold" type="number" min="0" max="254" placeholder="自动"></label>
+          <label class="mvAuto"><input id="orbitFill" type="checkbox">填平视频轮廓内的孔</label>
+        </details>
+        <button class="wide" id="orbitRescan" hidden>重新选帧</button>
+      </div>
+      <h3>顶部照片 <small>选填</small></h3>
+      <div class="row mvHead"><button id="orbitTop">补充顶视图</button><button id="orbitRemoveTop" class="plain" hidden>移除</button></div>
+      <input id="orbitTopFile" type="file" accept=".jpg,.jpeg,.png,.webp" hidden>
+      <canvas id="orbitTopView" hidden></canvas>
+      <p class="note">从正上方拍，实物正面朝向照片下方。用于约束外缘和可见的竖直通孔。</p>
+      <h3>重建与拆件</h3>
+      <label class="mvAuto"><input type="checkbox" id="orbitSnap" checked>对齐多帧共有的水平台阶</label>
+      <label class="mvAuto"><input type="checkbox" id="orbitStraight" checked>校正分层直壁件的透视偏差</label>
+      <label class="mvAuto"><input type="checkbox" id="orbitAuto" checked>按明显的台阶试拆</label>
+      <p class="note">分离的实体会自动拆开。台阶只代表可能的分界，生成后可调整切面。隐藏的凹槽和内腔需另行核实。</p>
+    </section>
+  </div>
+  <div class="mvFooter row"><span id="orbitStatus" role="status" class="note"></span><button class="primary" id="orbitApply" disabled>重建并分件</button></div>
+</dialog>
+<dialog id="mvDialog" aria-labelledby="mvTitle">
+  <div class="mvTop row">
+    <div><strong id="mvTitle">四视图建模</strong><small>从照片提取轮廓 · 仅在本机处理</small></div>
+    <button id="mvClose" aria-label="关闭四视图">×</button>
+  </div>
+  <div class="mvBody">
+    <section id="mvCards"></section>
+    <section class="mvSettings">
+      <div class="row mvHead"><b>拍摄与对齐</b><button id="mvDemo" class="plain">载入支架样例</button></div>
+      <p class="note">物体保持直立，镜头正对各面，四周留出纯色背景。顶部照片下方对准物体正面。背面会自动左右翻转。</p>
+      <label class="mvField">拍摄侧面<select id="mvSide"><option value="right">右侧</option><option value="left">左侧</option></select></label>
+      <div class="sep"></div>
+      <h3>外形尺寸 <small> / mm</small></h3>
+      <label class="mvField">实测总宽<input id="mvWidth" type="number" step="any" min="1" max="2000" placeholder="必填"></label>
+      <label class="mvField">进深<input id="mvDepth" type="number" step="any" min=".1" max="2000" placeholder="可估算"></label>
+      <label class="mvField">高度<input id="mvHeight" type="number" step="any" min=".1" max="2000" placeholder="可估算"></label>
+      <p class="note" id="mvEstimate">留空时，根据正背面和顶部照片估算进深与高度。</p>
+      <div class="sep"></div>
+      <h3>分件方式</h3>
+      <label class="mvAuto"><input type="checkbox" id="mvAuto" checked> 按明显的水平台阶试拆</label>
+      <p class="note">分离的实体会自动拆开。台阶可能是同一零件的一部分，生成后可撤销切面。背面凹槽、内腔与接缝需实物确认。</p>
+    </section>
+  </div>
+  <div class="mvFooter row"><span id="mvStatus" role="status" class="note"></span><button class="primary" id="mvApply">重建并分件</button></div>
+</dialog>
+<dialog id="tracer" aria-labelledby="traceTitle">
+  <div class="trHead row">
+    <div><strong id="traceTitle">手绘与照片建模</strong><small>本机处理 · 设计文件只保存轮廓和尺寸</small></div>
+    <button id="trClose" aria-label="关闭画板">×</button>
+  </div>
+  <div class="trBody">
+    <section class="trBoard">
+      <div class="trTools row">
+        <div class="group" id="trTools">
+          <button data-tool="free">手绘</button><button data-tool="rect">矩形</button><button data-tool="circle">圆</button><button data-tool="move">调整</button><button data-tool="scale">标尺</button>
+        </div>
+        <select id="trOp" aria-label="绘制类型"><option value="add">画实体</option><option value="cut">画通孔</option></select>
+        <div class="row"><button id="trUndo" data-i="undo" title="撤销画板操作"></button><button id="trRedo" data-i="redo" title="重做画板操作"></button></div>
+      </div>
+      <div class="trPaper">
+        <canvas width="960" height="640" id="trCanvas" aria-label="绘制零件轮廓或标记实测距离"></canvas>
+      </div>
+      <div class="trBase row"><span id="trHint" class="note"></span><button class="plain" id="trClear">清空轮廓</button></div>
+    </section>
+    <section class="trSettings">
+      <div class="bar"><button id="trPhoto" data-i="import">照片 / 线稿</button><button id="trExample">试用样例</button></div>
+      <input type="file" id="trFile" accept=".jpg,.jpeg,.png,.webp" hidden>
+      <div id="trImage" hidden>
+        <div class="trLine"><select id="trKind" aria-label="识别方式"><option value="photo">实物剪影</option><option value="sketch">手绘线稿</option></select><button id="trDetect">重新提取</button></div>
+        <label class="trLine">色差<input type="range" id="trThreshold" min="0" max="254" value="0"><output id="trValue">自动</output></label>
+        <div class="trLine"><label><input type="checkbox" id="trShow" checked> 显示底图</label><button id="trRef" class="plain">仅作参考图</button></div>
+      </div>
+      <h3>标定尺寸 <small> / mm</small></h3>
+      <label class="trLine"><span id="trMeasure">实体总宽</span><button class="plain" id="trWidth" hidden>改用总宽</button><input type="number" id="trMM" min="0.1" max="2000" step="any" placeholder="实测值"></label>
+      <label class="trLine">默认厚度<input type="number" id="trHeight" min=".01" max="1000" step="any" value="4"></label>
+      <p class="note" id="trScaleHint"></p>
+      <div class="line"><h3>轮廓拆解 <small id="trCount"></small></h3><small>实体高度 / 圆孔直径 · mm</small></div>
+      <div id="trRows"></div>
+    </section>
+  </div>
+  <div class="trFoot row"><span id="trStatus" class="note" role="status"></span><button class="primary" id="trApply">生成 3D 模型</button></div>
+</dialog>
+<input id="file" type="file" accept=".stl,.3mf,.json,.jpg,.jpeg,.png,.webp,.mov,.mp4,.m4v" hidden>
+<script>window.boot=/*BOOT*/</script><script src="studio.js"></script></body></html>

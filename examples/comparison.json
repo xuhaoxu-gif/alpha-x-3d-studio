@@ -1,0 +1,208 @@
+{
+  "input": "双层椭圆台-合成环拍.mp4",
+  "perspective": {
+    "input": "双层椭圆台-变速透视环拍.mp4",
+    "actual_quarter_times_s": [
+      1.6,
+      4.4,
+      6.8
+    ],
+    "inferred_quarter_times_s": [
+      1.6667,
+      4.375,
+      6.75
+    ],
+    "uniform_timing": {
+      "volume_cm3": 155.387,
+      "absolute_volume_error_pct": 14.557,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          16.8
+        ],
+        [
+          59.87042,
+          39.93232,
+          43.2
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "corrected_timing": {
+      "volume_cm3": 182.282,
+      "absolute_volume_error_pct": 0.2318,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          16.8
+        ],
+        [
+          64.0107,
+          37.44929,
+          43.2
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "corrected_timing_and_walls": {
+      "volume_cm3": 179.564,
+      "absolute_volume_error_pct": 1.2628,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          12.33936
+        ],
+        [
+          63.88393,
+          35.94098,
+          47.66064
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    }
+  },
+  "method": "双层椭圆柱的合成正交投影，四视图取视频正面、右侧、背面和独立生成的顶视图。各组均输入相同总宽、进深和高度。误差为体积相对误差的绝对值，仅适用于本样例。",
+  "reference_volume_cm3": 181.86051553100592,
+  "reference_parts_mm": [
+    [
+      120,
+      84,
+      12
+    ],
+    [
+      64,
+      36,
+      48
+    ]
+  ],
+  "results": {
+    "four_views": {
+      "volume_cm3": 204.221,
+      "absolute_volume_error_pct": 12.2954,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          12.001
+        ],
+        [
+          64.99799,
+          36.998,
+          47.999
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "orbit_8": {
+      "volume_cm3": 193.405,
+      "absolute_volume_error_pct": 6.348,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          11.9385
+        ],
+        [
+          64.0,
+          35.99999,
+          48.0615
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "orbit_16": {
+      "volume_cm3": 183.288,
+      "absolute_volume_error_pct": 0.7849,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          11.9385
+        ],
+        [
+          64.0,
+          35.99999,
+          48.0615
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "orbit_24": {
+      "volume_cm3": 181.486,
+      "absolute_volume_error_pct": 0.2059,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          11.9375
+        ],
+        [
+          64.00001,
+          36.0,
+          48.0625
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    },
+    "orbit_16_with_top": {
+      "volume_cm3": 182.051,
+      "absolute_volume_error_pct": 0.1047,
+      "assembled_size_mm": [
+        120.0,
+        84.0,
+        60.0
+      ],
+      "parts_mm": [
+        [
+          120.0,
+          84.0,
+          11.9385
+        ],
+        [
+          64.0,
+          35.99999,
+          48.0615
+        ]
+      ],
+      "stl_and_3mf_closed": true
+    }
+  }
+}
