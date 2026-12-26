@@ -1,0 +1,12 @@
+{
+  "key": "tray",
+  "params": {
+    "width": 180,
+    "depth": 96,
+    "height": 28,
+    "wall": 3,
+    "base": 2.4,
+    "radius": 12,
+    "cells": 4
+  }
+}
