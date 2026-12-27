@@ -1,0 +1,41 @@
+{
+  "key": "mount",
+  "params": {
+    "width": 100,
+    "depth": 64,
+    "thickness": 4,
+    "hole": 4.5,
+    "inset": 10,
+    "radius": 8
+  },
+  "partEdits": {
+    "0": {
+      "features": [
+        {
+          "op": "add",
+          "shape": "cylinder",
+          "axis": "z",
+          "center": [
+            0,
+            0,
+            7.5
+          ],
+          "diameter": 36,
+          "length": 13
+        },
+        {
+          "op": "cut",
+          "shape": "cylinder",
+          "axis": "z",
+          "center": [
+            0,
+            0,
+            6
+          ],
+          "diameter": 20,
+          "length": 20
+        }
+      ]
+    }
+  }
+}

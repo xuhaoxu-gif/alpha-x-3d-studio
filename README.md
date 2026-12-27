@@ -1,25 +1,20 @@
 # Alpha-X 3D Studio
 
-[![Version v0.1.0](https://img.shields.io/badge/Version-v0.1.0-2563eb)](package.json)
-[![Tests 40 cases](https://img.shields.io/badge/Tests-40%20cases-4d9615)](#开发与验证)
-[![License MIT](https://img.shields.io/badge/License-MIT-13935f)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3278ad)](requirements.txt)
-[![Viewer Three.js](https://img.shields.io/badge/Viewer-Three.js-6e50ba)](web/app.js)
-[![Export STL | 3MF | STEP](https://img.shields.io/badge/Export-STL%20%7C%203MF%20%7C%20STEP-44546b)](#保存与导出)
+[![Version v0.2.0](https://img.shields.io/badge/Version-v0.2.0-2563eb)](package.json) [![Tests 58 cases](https://img.shields.io/badge/Tests-58%20cases-4d9615)](#开发与验证) [![License MIT](https://img.shields.io/badge/License-MIT-13935f)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3278ad)](requirements.txt) [![Viewer Three.js](https://img.shields.io/badge/Viewer-Three.js-6e50ba)](web/app.js) [![Export STL | 3MF | STEP](https://img.shields.io/badge/Export-STL%20%7C%203MF%20%7C%20STEP-44546b)](#保存与导出)
 
-**在本机把草图、照片和环拍视频做成可以逐件修改的 3D 模型。** 画一块带孔的转角板，按四张照片重建支架，或者从已有的 3MF 里取出一片合页单独打印。模型可以旋转查看、标注、保存版本，再导出给切片软件。
+**在你常用的 Agent 里说需求，在工作台里看模型、改零件、导出打印文件。** 你可以从一张手绘图、几张照片或一段环拍视频开始，也可以直接打开已有的 STL 或 3MF。工作台在本机运行，接入 AI 时沿用宿主的账号和模型。
 
-Local 3D modelling from sketches, photos and orbit videos. Chinese interface, no API key required.
+Local 3D modelling from sketches, photos and orbit videos. Edit parts through a local MCP plugin for your existing agent.
 
-[快速开始](#快速开始) · [看图选建模方式](#看图选建模方式) · [拆件与修改](#拆件与修改) · [保存与导出](#保存与导出) · [对比 Claude 3D Builds](#与-claude-3d-builds-对比) · [完整操作指南](docs/guide.md)
+[快速开始](#快速开始) · [AI 对话](#ai-多轮对话建模) · [看图选建模方式](#看图选建模方式) · [拆件与修改](#拆件与修改) · [保存与导出](#保存与导出) · [对比 Claude 3D Builds](#与-claude-3d-builds-对比) · [完整操作指南](docs/guide.md)
 
-![工作台中的支架装配预览，蓝色底座上有两个安装孔，橙色立板有一个横孔](docs/screens/bracket.jpg)
+![工作台通过本机 Agent 插件连续两次修改四孔安装板，右侧能看到外径 36 毫米、孔径从 16 改到 20 毫米](docs/screens/chat-boss.jpg)
 
-工作台根据[四张合成视图](02-assets/四视图测试/)重建了这只支架，沿台阶拆出蓝色底座和橙色立板。导入[支架设计](examples/bracket.json)，就能从这里继续改。
+上图的四孔板厚 4 mm。第一轮加一个高出板面 12 mm 的圆形凸台，第二轮只扩大穿线孔。两轮完成后，整件仍为 100 × 64 × 16 mm。[下载可编辑的安装板设计](examples/mount-boss.json) · [安装本机 Agent 插件](docs/chat.md#安装插件)
 
 ## 快速开始
 
-下载仓库 ZIP 并解压，或用 Git 克隆仓库。前端已打包，使用工作台无需安装 Node.js。建议使用 Python 3.11 或更高版本。macOS 首次可双击「安装并启动.command」，以后双击「启动工作台.command」。
+在 GitHub 的 Releases 下载并解压 `alpha-x-3d-studio-v0.2.0.zip`，或用 Git 克隆仓库。完整包已经包含插件。前端已打包，使用工作台无需安装 Node.js。建议使用 Python 3.11 或更高版本。macOS 首次可双击「安装并启动.command」，以后双击「启动工作台.command」。
 
 也可以在项目根目录运行以下命令。
 
@@ -32,9 +27,33 @@ python -B studio.py serve
 
 浏览器会打开仅监听 `127.0.0.1` 的本地工作台。保留终端，按 Control + C 停止。
 
-**第一次试用**　点「设计」→「多角度照片建模」→「载入支架样例」→「重建并分件」。切换「装配预览」与「平铺打印」，看看两个零件怎样配合。内置样例用画布直接生成，和上图的 JPEG 输入会有少量像素差异。
+**第一次试用**　点「设计」→「多角度照片建模」→「载入支架样例」→「重建并分件」。切换「装配预览」与「平铺打印」，看看两个零件怎样配合。内置样例用画布直接生成，和下方四视图示例的 JPEG 输入会有少量像素差异。
 
 视频功能还需要 `ffmpeg` 和 `ffprobe`。使用 Homebrew 的 Mac 可以运行 `brew install ffmpeg`。手绘、照片和模板功能不需要 FFmpeg。Bambu Studio 联动仅适用于 macOS。
+
+## AI 多轮对话建模
+
+### 接入本机 Agent
+
+工作台提供 [MCP 插件](plugin/)，可以接入 Codex、Claude Code 或其他支持本机 stdio MCP 的 Agent。**在 Agent 中选择或切换大模型，工作台无需另填 API Key。** 保留原对话就能接着提要求。更换宿主后，先让它读取当前模型，原对话不会随设计文件转移。
+
+1. 按[安装说明](docs/chat.md#安装插件)启用插件。打开工作台，选「四孔安装板」→「AI 对话」→「连接本机 Agent」。
+2. 回到原来的 Agent 对话，输入「用 Alpha-X 插件读取当前设计。在板中央加一个外径 36 mm、高出板面 12 mm 的凸台，中心开直径 16 mm 的通孔。」
+3. 在工作台核对外形，再说「把通孔扩大到 20 mm，保留凸台外径和高度。」右侧会显示实际修改。点「撤销修改」可以回到上一步。
+
+![四孔安装板初始状态，在 AI 对话里打开本机 Agent 连接](docs/screens/chat-connect.jpg)
+
+### 只改选中的零件
+
+打开「可拆销合页」，在「AI 对话」里点模型的左页，或者在「修改范围」里选第 1 件。连接后对 Agent 说「只把左页加宽 2 毫米」，再说「把这一件改名为左侧铰链」。左页从 33.9 mm 变成 35.9 mm，右页和插销保持原样。点「单件 STL」就能单独导出左页。锁定时，修改整机或其他零件的请求会被拒绝。
+
+| 锁定左页后，右页和插销变为半透明 | 直接用本地指令改[四格收纳盘](examples/tray-handle.json) |
+| --- | --- |
+| ![选中单个合页零件，通过插件加宽并改名](docs/screens/chat-part.jpg) | ![逐轮修改收纳盘尺寸并增加左侧把手](docs/screens/chat-iterations.jpg) |
+
+**不连接 Agent 也能改尺寸。** 在工作台输入「收纳盘，宽 180，壁厚 3，分成 4 格」，再输入「再加宽 10 毫米」「进深改为 100」「在左边加一个把手」。盘体宽 190 mm，加上把手后总宽为 212 mm。工作台输入框只识别本地规则，开放式要求请发给 Agent。
+
+截图来自实际工作台。安装板和合页由测试脚本通过插件提交建模操作，展示的是工作台收到的需求摘要和几何结果。[查看操作范围、数据流和验证方法](docs/chat.md)
 
 ## 看图选建模方式
 
@@ -94,7 +113,7 @@ python -B studio.py serve
 | --- | --- |
 | ![正面、背面、右侧和顶部的识别结果](docs/screens/four-views.jpg) | ![支架底座和带横孔的立板分别落床](docs/screens/bracket-bed.jpg) |
 
-工作台只保留四个视图共同覆盖的空间。盲孔、隐藏内腔、螺纹和卡扣无法靠剪影确定，需另行测量。[四个方向怎么拍](docs/guide.md#怎样拍四张照片)
+[查看支架装配截图](docs/screens/bracket.jpg)。工作台只保留四个视图共同覆盖的空间。盲孔、隐藏内腔、螺纹和卡扣无法靠剪影确定，需另行测量。[四个方向怎么拍](docs/guide.md#怎样拍四张照片)
 
 ### 手机环拍
 
@@ -137,30 +156,33 @@ python -B studio.py serve
 | ![双层椭圆台平铺试切，含 T65535 警告和未发送打印提示](docs/screens/slice.jpg) | ![3MF、STL、STEP 和可编辑设计导出面板](docs/screens/export.jpg) |
 
 - **继续编辑**　点「保存版本」，工作台在 `projects/` 新建版本目录。也可单独下载设计 JSON，以后用「导入」打开。
-- **只打印一件**　先在零件列表里选中它，再导出 STL 或 3MF。STL 按毫米导入，3MF 只含几何体。交给其他 CAD 软件时可用分面 STEP，文件不带参数历史。
+- **只打印一件**　「AI 对话」中用「单件 STL」。在四视图、环拍或拆件面板中单独显示零件后，也可从「制作」导出 STL 或 3MF。STL 按毫米导入，3MF 只含几何体。交给其他 CAD 软件时可用分面 STEP，文件不带参数历史。
 - **保留整套零件**　四视图或环拍模型可点「下载整件与分件包」。`original` 保留切分和修改前的整体，`part-01` 等是修改后的单件，另有 `parts.json` 和 `design.json`。
 - **本机试切**　macOS 可调用 [Bambu Studio](BAMBU.md)。截图里的 P2S 预设报出 `T65535` 工具指令警告，需要复核结束代码。工作台不会下发打印任务。
 
 ## 与 Claude 3D Builds 对比
 
-已有实物，想核对每张照片的轮廓、逐帧修正角度并保留本机设计文件，可以先试 Alpha-X。只有用途和尺寸、希望通过对话探索造型或做运动模拟，可以先看 Claude 3D Builds。
+如果你已有常用的 Agent，想对着实物照片或视频逐件调整，再保存成本地文件，可以用 Alpha-X。需要在同一对话里查看剖面、演示运动或估算单件受力，可以参考 Claude 3D Builds。
 
-| 任务 | Alpha-X 3D Studio | Claude 3D Builds |
+| 任务 | Alpha-X 3D Studio v0.2.0 | Claude 3D Builds |
 | --- | --- | --- |
-| 从文字开始 | 用中文指令选择内置模板、修改尺寸。自定义分层可用 JSON | 用自然语言描述用途和约束，生成设计后继续对话修改 |
+| 多轮对话 | 在已有 Agent 会话里提要求。插件读取当前设计，逐轮修改模板、分层轮廓或实体特征 | 在 Claude 对话里描述用途、尺寸和约束，生成后继续提要求 |
+| 模型选择 | 由宿主 Agent 选择模型，工作台无需额外密钥。支持本机 stdio MCP | 在 Claude 中使用。所列资料未说明接入第三方模型的流程 |
+| 单件修改 | 点选或按编号锁定，改名、调尺寸、开孔、添加或切除实体。支持单件 STL | 可在 Parts 面板精确改值，用 Change 圈选区域，或用 Edit by hand 手动修改 |
+| 撤销和版本 | 撤销、重做、保存本机版本和设计 JSON。切换选择或手动修改后会拒绝旧请求 | 可查看并恢复之前的设计版本 |
 | 手绘和照片 | 在画板绘制、识别线稿或剪影，逐条指定实体、孔、尺寸和高度 | 可附照片或草图，手绘形状，圈选要修改的区域 |
 | 四视图和环拍 | 逐张校对四个视图，也可从视频选帧、校准方位、补充顶视图 | 所列官方资料未说明专用四视图对齐或环拍视频自动选帧流程 |
 | 零件与装配 | 按独立网格或台阶拆分，手动设切面，单件改尺寸、补孔、检查重叠 | 按零件改尺寸，可测距、剖切查看内部或用爆炸视图查看装配 |
 | 运动与受力 | 合页角度演示和独立的矩形悬臂梁公式估算，不能模拟任意整机 | 可在物理场景中交互，并估算单件受力。应力测试不覆盖接头、倾倒和冲击 |
 | 导入已有设计 | 设计 JSON、STL、几何 3MF。暂不导入 STEP | 可打开 STEP、STL、3MF、OBJ，对话还可附 DXF 或 SVG |
 | 导出与制作 | STL、几何 3MF、分面 STEP、可编辑 JSON、独立零件包。macOS 可本机试切 | 提供制作和装配说明、STL、带颜色与打印设置的 3MF、STEP。扫描网格等不能导出为 STEP |
-| 运行条件 | MIT 开源，本机浏览器和 Python 服务，建模无需 API 密钥 | Beta 面向 Pro、Max、Ultra，创建设计需要云端代码执行和文件创建能力 |
+| 运行条件 | MIT 开源，工作台本机运行。插件需要同一台 macOS 或 Linux 电脑上的 Agent | Beta 面向 Pro、Max、Ultra，创建设计需要云端代码执行和文件创建能力 |
 
-对比更新于 2026 年 12 月 26 日。Alpha-X 一栏依据本仓库和工作台操作。Claude 一栏依据 Anthropic 的[产品公告](https://claude.com/changelog/design-3d-parts-in-claude)、[操作与格式说明](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds)和[官方示例](https://claude.com/resources/articles/claude-3d-builds)。未实测 Claude，也未比较两款产品的精度或速度。官方资料未提及的功能仍待确认。
+Alpha-X 一栏依据本仓库和工作台操作。Claude 资料核对日期为 2026 年 12 月 27 日。Claude 一栏依据 Anthropic 的[产品公告](https://claude.com/changelog/design-3d-parts-in-claude)、[操作与格式说明](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds)和[官方示例](https://claude.com/resources/articles/claude-3d-builds)。未实测 Claude，也未比较两款产品的精度或速度。官方资料未提及的功能仍待确认。
 
 ## 文件与隐私
 
-工作台在本机处理图片、视频和模型。环拍视频使用临时文件，分析结束或失败后清理。照片和视频设计保留轮廓和参数，重新提取需要原素材。导入网格的 JSON 可能包含完整模型。分享前检查标注、文件名和本机检查报告。请勿将本地服务直接暴露到公网。
+工作台在本机处理图片、视频和模型。插件默认关闭。连接后，同一系统账户的程序可读取设计摘要并提交修改。Agent 可能将对话和工具结果发送给其云端模型，详见[对话数据范围](docs/chat.md#对话文件与隐私)。环拍视频使用临时文件，分析结束或失败后清理。照片和视频设计保留轮廓和参数，重新提取需要原素材。导入网格的 JSON 可能包含完整模型。分享前检查标注、文件名和本机检查报告。请勿将本地服务直接暴露到公网。
 
 ## 开发与验证
 
@@ -177,6 +199,8 @@ python -B orbit_benchmark.py
 `preview` 输出尺寸与网格检查。`cad` 在新目录保存设计、模型和制作说明。`python -B studio.py offline` 生成含四个默认模板的离线 HTML。
 
 完整视频测试需要含 libx264 编码器的 FFmpeg，具备 libx265 时还会测试 HEVC。修改前端时，在项目根目录执行 `npm ci` 和 `npm run build`。[浏览器验收步骤](docs/guide.md#开发与验证)
+
+安装浏览器测试依赖后，可运行 `python -B verify_chat_ui.py "$(mktemp -d)"`。脚本通过 stdio MCP 驱动真实工作台，检查连续修改、单件锁定、撤销、过期请求拦截、断开连接和导出回读。验收无需访问大模型。
 
 ## 许可与致谢
 

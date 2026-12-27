@@ -1,0 +1,20 @@
+{
+  "key": "tray",
+  "params": {
+    "width": 190.0,
+    "wall": 3.0,
+    "cells": 4.0,
+    "depth": 100.0
+  },
+  "partEdits": {
+    "0": {
+      "features": [
+        {
+          "op": "add",
+          "shape": "handle",
+          "side": "left"
+        }
+      ]
+    }
+  }
+}

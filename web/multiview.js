@@ -208,7 +208,7 @@ export function createMultiview({api,apply,download,layout,orbit}){
   $('mvUpdate').onclick=()=>{
     const values=[...inputs,'mvBore','mvDX','mvDY',...shifts].map(id=>$(id).valueAsNumber)
     if(!values.every(Number.isFinite)){$('mvFeedback').textContent='请填全尺寸、孔径、孔心和装配偏移。不打孔时孔径填 0。';return}
-    const edit={name:$('mvName').value.trim(),size:values.slice(0,3),bore:values[3],x:values[4],y:values[5],offset:values.slice(6)}
+    const edit={...current.edits?.[current.part],name:$('mvName').value.trim(),size:values.slice(0,3),bore:values[3],x:values[4],y:values[5],offset:values.slice(6)}
     revise({...current,edits:{...current.edits,[current.part]:edit}})
   }
   $('mvRestore').onclick=()=>{

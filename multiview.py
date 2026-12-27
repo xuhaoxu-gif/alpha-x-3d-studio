@@ -303,6 +303,9 @@ def _edit(i,body,edit):
         if body.volume()-cut.volume()<1e-6 or len(_parts(cut))!=1:
             raise ValueError('新孔未切到材料或切断了零件，请调整孔位')
         body=cut
+    if 'features' in edit:
+        from part_features import apply_features
+        body=apply_features(body,edit['features'],engine())
     if body.num_tri()>150000 or body.volume()<=1e-6:
         raise ValueError('零件不完整，请核对尺寸')
     offset=edit.get('offset',[0,0,0])

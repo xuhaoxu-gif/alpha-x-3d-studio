@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "alpha-x-studio": {
+      "command": "python3",
+      "cwd": "./",
+      "args": ["-I", "-B", "./studio_mcp.py"]
+    }
+  }
+}

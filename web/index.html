@@ -129,6 +129,69 @@
  .orbitCard{padding:5px}.orbitCard input[type=number]{width:56px}
  #orbitSource button{padding:9px}
 }
+#assembly{white-space:nowrap}
+#assembly input{width:110px}
+#command #toChat{border:0;border-radius:6px;color:var(--blue);background:#eaf2ff;font-weight:600;font-size:13px;padding:7px 10px;gap:4px}
+#command #toChat svg{width:15px;height:15px;color:var(--blue)}
+#command{padding-left:8px}
+#chatTab{flex:1.18}
+#chatTab.linked:after{content:"";display:inline-block;border-radius:50%;background:#12a97b;width:6px;height:6px;margin-left:4px}
+main.talking #command,main.talking aside>footer{display:none}
+main.talking #inspector{padding:0;overflow:hidden}
+#chat{display:flex;flex-direction:column;height:100%;min-height:0}
+.chatTools{padding:14px 16px 11px;border-bottom:1px solid var(--line);background:#fbfcfe}
+.chatTools select{flex:1;min-width:0;max-width:100%;padding:8px;font-size:13px}
+.chatTools button{padding:8px;font-size:13px;gap:4px}
+.chatTools .scope{margin-top:10px;font-size:13px}
+.scope label{white-space:nowrap;font-weight:550}
+#scopeHint,#aiPrivacy{font-size:12px;color:#5a6e82;line-height:1.5}
+#scopeHint{margin-top:8px;overflow-wrap:anywhere}
+#scopeHint.locked{color:#175eda;flex:1}#aiSingle{font-size:12px;padding:4px;margin-top:7px}
+#chatLog{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:15px 17px;scrollbar-gutter:stable}
+.chatIntro{font-size:13px;line-height:1.72;color:#4d6276;padding-top:5px}
+.chatIntro b{font-size:16px;color:#192a3c;display:block;margin-bottom:6px}
+.chatIntro button{display:flex;margin-top:9px;text-align:left;max-width:100%;white-space:normal;padding:8px 11px;border-color:#dae5f7;color:#245ba2;font-size:13px}
+.chatLine{margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.65}
+.chatLine small{display:block;margin-bottom:4px;font-weight:550;color:#416288;line-height:1.5}
+.chatLine.user{background:#eaf2ff;color:#173e71;border-radius:14px 14px 3px 14px;margin-left:auto;padding:9px 13px;max-width:92%;width:fit-content}
+.chatLine.error{color:#ab4319}
+.chatLine.pending{color:var(--muted)}
+.chatLine button{margin-top:7px;display:block;padding:5px 12px;font-size:12px}
+#chatForm{padding:4px 15px 16px;border-top:1px solid var(--line)}
+#chatForm .plain{font-size:12px;padding:7px 2px}
+#chatForm .plain svg{width:14px;height:14px}
+.composer{border:1px solid #c8d6e3;border-radius:13px;box-shadow:0 2px 7px #12284c0a;padding:10px 11px}
+.composer:focus-within{border-color:#4482e7;box-shadow:0 0 0 3px #e7f1ff}
+#chatText{resize:none;display:block;height:60px;min-height:54px;max-height:112px;width:100%;padding:0;border:0;outline:none;line-height:1.5;font-size:14px;background:white}
+.composer .row{justify-content:space-between;gap:6px}
+.composer button{padding:7px 11px;font-size:13px}
+#aiPrivacy{font-size:11px;min-width:0;overflow-wrap:anywhere}
+#agentStatus{font-size:13px;font-weight:600;color:#49617a}
+#agentStatus:before{content:"";display:inline-block;width:8px;height:8px;background:#a1b0c0;border-radius:50%;margin-right:7px}
+#agentStatus.online{color:#087351}
+#agentStatus.online:before{background:#11a973;box-shadow:0 0 0 3px #def4ec}
+#agentToggle{margin-left:auto;padding:7px 10px}
+#agentInfo{margin-top:7px;font-size:12px;color:#52677e;line-height:1.5}
+@media(min-width:901px){main.talking{grid-template-columns:minmax(0,1fr) clamp(358px,30vw,425px)}}
+@media(max-width:720px){
+ main.talking{display:flex;flex-direction:column;height:calc(100dvh - 56px);min-height:630px}
+ main.talking #scene{height:36%;min-height:222px;flex-shrink:0}
+ main.talking aside{flex:1;min-height:0}
+ main.talking nav{padding:6px 12px}
+ #chatForm{padding:0 12px 10px}
+ .chatTools{padding:8px 12px}
+ .chatTools .scope{margin-top:6px}
+ #scopeHint{margin-top:4px}
+ #chatLog{padding:10px 13px}
+ .chatIntro{padding:0}
+ .composer{padding:8px 10px}
+ #chatText{min-height:38px;height:40px}
+ #command #toChat{padding:6px;font-size:12px}
+ main.talking #assembly{top:55px;padding:5px}main.talking #assembly input{width:78px}
+ main.talking #choose{max-width:40vw}
+ main.talking #msg{bottom:36px}
+}
+@media(max-height:620px) and (min-width:721px){main.talking #inspector{overflow:auto}#chat{min-height:460px}}
 </style></head>
 <body><header><div class="row"><div class="logo"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V15"/></svg></div><strong>Alpha-X <span style="font-weight:450">3D Studio</span></strong><small id="mode">本机工作台</small></div><div class="row"><button id="load" data-i="import">导入</button><button id="save" data-i="save">保存版本</button><button id="export" class="primary" data-i="download">导出</button></div></header>
 <main><section id="scene"><canvas id="view"></canvas><div id="pins"></div>
@@ -136,9 +199,9 @@
 <div class="float row" id="assembly" hidden><span>装配</span><input type="range" min="0" max="180" value="90" id="angle" aria-label="合页角度"><span id="deg">90°</span><button id="resetAngle" class="plain">铺板</button></div>
 <div id="ref" hidden><img alt="参考图"><button id="dismiss">×</button></div>
 <div class="float" id="msg" role="status" hidden></div>
-<form class="float row" id="command"><svg viewBox="0 0 24 24"><path d="m12 4 2.2 6.8L21 13l-6.8 2.2L12 22l-2.2-6.8L3 13l6.8-2.2zM5 2v5M2.5 4.5h5"/></svg><input id="prompt" autocomplete="off" aria-label="文字调整参数" placeholder="试试「宽 180，壁厚 3，分成 4 格」"><button class="primary" title="应用尺寸" data-i="up"></button></form>
+<form class="float row" id="command"><button id="toChat" type="button"><svg viewBox="0 0 24 24"><path d="m12 4 2.2 6.8L21 13l-6.8 2.2L12 22l-2.2-6.8L3 13l6.8-2.2zM5 2v5M2.5 4.5h5"/></svg>AI 对话</button><input id="prompt" autocomplete="off" aria-label="文字调整参数" placeholder="试试「宽 180，壁厚 3，分成 4 格」"><button class="primary" title="应用尺寸" data-i="up"></button></form>
 <div class="float line" id="bottom"><span id="dimensions"></span><span class="hint">拖动旋转 · 滚轮缩放 · 右键平移</span><span id="counter"></span></div></section>
-<aside><nav><button data-tab="edit" class="on">设计</button><button data-tab="test">检查</button><button data-tab="build">制作</button></nav>
+<aside><nav><button data-tab="edit" class="on">设计</button><button data-tab="chat" id="chatTab">AI 对话</button><button data-tab="test">检查</button><button data-tab="build">制作</button></nav>
 <div id="inspector"><section id="edit"><div class="bar" id="traceEntry"><button id="startTrace"><svg viewBox="0 0 24 24"><path d="m4 15-1 6 6-1L21 8l-5-5zM13 6l5 5M14 21h7"/></svg><span id="traceLabel">手绘 / 照片建模</span></button><button id="splitExample">拆解样例</button></div><button id="startMulti" class="wide"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>多角度照片建模</button><button id="startOrbit" class="wide"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>视频环拍建模</button><div class="line"><h3>尺寸参数 <small> / mm</small></h3><button id="reset" class="plain">恢复默认</button></div><div id="params"></div>
 <section id="mvPanel" hidden>
   <div class="row mvHead"><b id="mvHeading">四视图重建</b><button class="plain" id="mvRevise">调整视图</button></div>
@@ -172,6 +235,25 @@
 </section>
 <div id="meshSplit" hidden><button class="wide" id="splitMesh">拆解独立零件</button><select id="meshParts" aria-label="选择拆解零件" hidden></select><div id="meshInfo" class="note"></div><button class="wide" id="meshOutline">提取俯视轮廓</button></div>
 <div class="sep"></div><div class="line"><h3>预览颜色</h3><div id="colors" class="dots row"></div></div><div class="line"><span class="dim">实体体积</span><span id="volume"></span></div><div class="line"><span class="dim">网格检查</span><span id="closed" class="status"></span></div><div id="pinlist" class="note"></div>
+</section>
+<section id="chat" hidden aria-label="AI 建模对话">
+  <div class="chatTools">
+    <div class="row"><span id="agentStatus" role="status">本机插件 · 未连接</span><button id="agentToggle" class="primary">连接本机 Agent</button></div>
+    <div id="agentInfo">连接后，本机同一账户的程序可读取设计摘要、提交修改。模型与对话由 Agent 管理。</div>
+    <div class="row scope"><label for="aiTarget">修改范围</label><select id="aiTarget"></select></div>
+    <div class="row"><div id="scopeHint"></div><button class="plain" id="aiSingle" hidden>单件 STL</button></div>
+  </div>
+  <div id="chatLog" role="log" aria-live="polite" aria-label="建模记录"></div>
+  <form id="chatForm">
+    <div class="line"><button id="chatClear" class="plain" type="button">清空记录</button><button id="chatUndo" class="plain" type="button" data-i="undo">撤销修改</button></div>
+    <div class="composer">
+      <textarea id="chatText" rows="2" maxlength="2000" placeholder="本地指令，例如「再加宽 2 毫米」" aria-label="本地尺寸指令"></textarea>
+      <div class="row"><span id="aiPrivacy">本机规则解析 · 不调用模型</span>
+        <button class="primary" id="chatSend" type="submit" data-i="up">应用</button>
+        <button id="chatStop" type="button" hidden>停止</button>
+      </div>
+    </div>
+  </form>
 </section>
 <section id="test" hidden><h3>打印前检查</h3><div id="stats" class="note"></div><p id="warn" class="note"></p><button id="slice" class="wide primary">Bambu Studio 试切片</button><div id="report" class="note"></div><p class="note">采用机型默认工艺和耗材，仅验证临时切片。检查不覆盖自交、材料强度或真实装配公差。</p>
 <details><summary>矩形悬臂梁估算</summary><p class="note">独立计算示例。实心等截面梁一端固定、另一端集中加载。输入需自行测定，不适用于整件、分层和填充结构。</p><div id="beam"></div><p id="stress" class="note"></p><small>σ = 6FL / bh²　δ = 4FL³ / Ebh³<br>仅供小挠度趋势比较，须另做实物验证。</small></details></section>

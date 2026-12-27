@@ -1,14 +1,19 @@
+import {createChat} from './chat.js'
 import {createOrbit} from './orbit.js'
 import {createMultiview} from './multiview.js'
 import {createTracer} from './trace.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 const $=id=>document.getElementById(id),{profile,templates,token,examples}=window.boot, demo=!!examples, clone=structuredClone
-let spec,model,seq=0,busy=false,past=[],future=[],color='#3886dc',timer,pinning=false,assembled=false
+let spec,model,changing=false,seq=0,busy=false,past=[],future=[],color='#3886dc',timer,pinning=false,assembled=false
 const icons={import:'M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8',download:'M12 3v13m-5-5 5 5 5-5M3 15v6h18v-6',undo:'M9 5 3 11l6 6M3 11h12a6 6 0 0 1 6 6v2',redo:'M15 5l6 6-6 6m6-6H9a6 6 0 0 0-6 6v2',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z',plan:'M3 4h18v16H3zM7 8h10v8H7z',edges:'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5m-10 5v10M2 17l10-5 10 5',pin:'M19 10c0 6-7 12-7 12S5 16 5 10a7 7 0 1 1 14 0M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',up:'M12 20V4m-7 7 7-7 7 7',open:'M14 3h7v7M21 3l-11 11M9 5H3v16h16v-6'}
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+icons[b.dataset.i]+'"/></svg>'))
 function say(s,e=false){clearTimeout(timer);$('msg').textContent=s;$('msg').className='float'+(e?' error':'');$('msg').hidden=false;timer=setTimeout(()=>$('msg').hidden=true,e?6500:3500)}
-function tab(t){for(let b of document.querySelectorAll('nav button')){let on=b.dataset.tab===t;b.classList.toggle('on',on);$(b.dataset.tab).hidden=!on}$('inspector').scrollTop=0}
+let chat
+function tab(t){
+ if(t==='chat')$('msg').hidden=true
+ document.querySelector('main').classList.toggle('talking',t==='chat')
+ for(let b of document.querySelectorAll('nav button')){let on=b.dataset.tab===t;b.classList.toggle('on',on);$(b.dataset.tab).hidden=!on}$('inspector').scrollTop=0;chat?.show(t==='chat')}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab))
 $('export').onclick=()=>{tab('build');if(innerWidth<=720)$('inspector').scrollIntoView({behavior:'smooth'})}
 $('printer').textContent=profile.printer||'机型待确认';$('nozzle').textContent=profile.nozzle?profile.nozzle+' mm 喷嘴':''
@@ -20,7 +25,7 @@ if(!demo){
  $('choose').add(new Option(labels.trace,'trace'))
  $('choose').add(new Option(labels.multiview,'multiview'))
 }else $('startOrbit').hidden=$('startMulti').hidden=$('traceEntry').hidden=true
-if(demo){$('mode').textContent='离线样例 · 完整版请运行「启动工作台」';for(const id of ['command','save','load','slice','step','bambu','reset'])$(id).hidden=true}
+if(demo){$('chatTab').hidden=true;$('mode').textContent='离线样例 · 完整版请运行「启动工作台」';for(const id of ['command','save','load','slice','step','bambu','reset'])$(id).hidden=true}
 const view=$('view'),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0.01,500000)
 camera.up.set(0,0,1)
 let renderer
@@ -122,12 +127,16 @@ function buildMeshes(reset){
 function nodes(id,values,tag='div'){$(id).replaceChildren(...values.map(v=>{let n=document.createElement(tag);n.textContent=v;return n}))}
 function notes(){let ns=spec.notes||[];nodes('pins',ns.map((_,i)=>'● '+(i+1)),'span');nodes('pinlist',ns.map((n,i)=>(i+1)+'. '+n.text));draw()}
 $('pin').onclick=()=>{pinning=$('pin').classList.toggle('on');if(pinning)say('请点选模型表面，添加修改意见')}
+let down
+view.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]})
 view.addEventListener('click',e=>{
- if(!pinning||!model)return
+ if((!pinning&&!chat?.active)||!model||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  let r=new T.Raycaster();r.setFromCamera({x:2*e.offsetX/view.clientWidth-1,y:1-2*e.offsetY/view.clientHeight},camera)
- let hit=r.intersectObjects(group.children)[0];if(!hit)return
+ let hit=r.intersectObjects(group.children)[0]
+ if(!pinning){chat.select(hit?group.children.indexOf(hit.object)+1:null);return}
+ if(!hit)return
  let text=prompt('标注内容（会随设计 JSON 保存）')
- if(text){push();(spec.notes??=[]).push({text,part:group.children.indexOf(hit.object),xyz:hit.object.worldToLocal(hit.point).toArray()});notes()}
+ if(text){push();(spec.notes??=[]).push({text,part:group.children.indexOf(hit.object),xyz:hit.object.worldToLocal(hit.point).toArray()});notes();chat?.dirty()}
  $('pin').click()
 })
 for(let c of ['#3886dc','#f0a143','#50a99a','#424f60','#e8e9e6']){
@@ -205,15 +214,15 @@ function report(){
  nodes('parts',model.parts.map(p=>p.name+' × 1'));nodes('steps',model.steps||templates[spec.key]?.steps||['核对单位和摆放方向。','检查每一层轮廓与支撑，先做小样。'],'li')
  notes()
 }
-async function api(action,data){
- let r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':token},body:JSON.stringify(data)})
+async function api(action,data,signal,keepalive=false){
+ let r=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Studio':token},body:JSON.stringify(data),signal,keepalive})
  if(!r.ok)throw Error((await r.json()).error||'工作台连接失效，请刷新')
  return r.headers.get('Content-Type').includes('json')?r.json():r.blob()
 }
 function sync(){$('undo').disabled=!past.length;$('redo').disabled=!future.length}
 function push(){if(spec){past.push({...spec,notes:spec.notes?.slice()});if(past.length>24)past.shift();future=[];sync()}}
-async function change(next,reset=true,history=true,strict=false){
- let id=++seq
+async function change(next,reset=true,history=true,strict=false,reason='manual'){
+ let id=++seq;changing=true
  try{
   if(!Object.hasOwn(templates,next.key)&&!Object.hasOwn(labels,next.key))throw Error('无法识别设计类型')
   next={...next,params:{...defaults(next.key),...next.params}}
@@ -228,25 +237,29 @@ async function change(next,reset=true,history=true,strict=false){
   $('choose').value=next.key
   $('pins').replaceChildren()
   buildMeshes(reset);panel();report();sync()
+  chat?.refresh(reason)
+  return true
  }catch(e){if(strict)throw e;if(id===seq){say(e.message,true);if(spec){$('choose').value=spec.key;panel()}}}
+ finally{if(id===seq)changing=false}
 }
-$('undo').onclick=()=>{if(past.length){future.push(spec);change(past.pop(),true,false)}}
-$('redo').onclick=()=>{if(future.length){past.push(spec);change(future.pop(),true,false)}}
+$('undo').onclick=()=>{if(past.length){future.push(spec);change(past.pop(),true,false,false,'undo')}}
+$('redo').onclick=()=>{if(future.length){past.push(spec);change(future.pop(),true,false,false,'redo')}}
 $('reset').onclick=()=>change({key:spec.key})
-$('choose').onchange=e=>{if(e.target.value==='multiview'){$('choose').value=spec.key;multi.open()}else if(e.target.value==='trace'){$('choose').value=spec.key;tracer.open()}else if(e.target.value==='mesh'){$('choose').value=spec.key;$('file').click()}else{change({key:e.target.value});tab('edit')}}
-$('command').onsubmit=e=>{
- e.preventDefault();let text=$('prompt').value.trim()
- let key=/合页|铰链/.test(text)?'hinge':/垫圈|垫片/.test(text)?'spacer':/安装板|孔板/.test(text)?'mount':/收纳|托盘/.test(text)?'tray':spec.key
- let p=key===spec.key?{...spec.params}:defaults(key),hits=[]
- const alias={width:'总宽|宽度|宽|长',depth:'进深|深度|深',height:'总高|高度|高|厚度|厚',base:'底厚',wall:'壁厚',cells:'分格数量|分成|格数',radius:'外圆角半径|圆角半径|圆角',thickness:'板厚|页片厚度|厚度|厚',hole:'通孔直径|孔径',inset:'孔心距边|边距',length:'轴向长度|长度|长',wing:'单页宽度|页宽|宽',gap:'单边间隙|间隙',pin:'销轴直径|销径'}
- for(let [k,[label]] of Object.entries(fields(key))){
-  let match=text.match(new RegExp('(?<!壁|底|板)(?:'+(alias[k]||label.split(' ')[0])+')\\s*(?:改成|改为|设为|调到|为|=|：|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(厘米|cm)?','i'))
-  if(k==='cells'&&!match)match=text.match(/(\d+)\s*格/)
-  if(match){p[k]=+match[1]*(match[2]?10:1);hits.push(label+' '+p[k])}
+$('choose').onchange=e=>{if(e.target.value==='multiview'){$('choose').value=spec.key;multi.open()}else if(e.target.value==='trace'){$('choose').value=spec.key;tracer.open()}else if(e.target.value==='mesh'){$('choose').value=spec.key;$('file').click()}else{change({key:e.target.value},true,true,false,'open');if(!chat?.active)tab('edit')}}
+if(!demo)chat=createChat({
+ api,tab,say,download,state:()=>({spec,model,seq,changing}),
+ apply:(next,reason)=>change(next,true,true,true,reason),
+ highlight(index){
+  group.children.forEach((m,i)=>{
+   const dim=index!=null&&index!==i
+   m.material.opacity=dim ? .32 : 1
+   m.material.transparent=dim
+   m.material.emissive.set(index===i?'#0a2448':'#000000')
+   m.material.needsUpdate=true
+  })
+  draw()
  }
- if(!hits.length&&key===spec.key)return say('本地仅识别模板和尺寸。复杂要求请直接发给 Codex 或其他 Agent。',true)
- say('识别到 '+(hits.join('，')||templates[key].name));change({...key===spec.key?spec:{},key,params:p});$('prompt').value=''
-}
+})
 function download(name,blob){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -295,7 +308,7 @@ $('meshParts').onchange=e=>change({...spec,notes:[],params:{...spec.params,part:
 $('meshOutline').onclick=()=>{try{tracer.outline(model)}catch(e){say(e.message,true)}}
 function loadMesh(blob,format,split=false){
  const reader=new FileReader()
- reader.onload=()=>{tab('edit');change({key:'mesh',format,data:reader.result.split(',')[1],params:{split}})}
+ reader.onload=()=>{tab('edit');change({key:'mesh',format,data:reader.result.split(',')[1],params:{split}},true,true,false,'open')}
  reader.onerror=()=>say('无法读取模型',true)
  reader.readAsDataURL(blob)
 }
@@ -311,7 +324,7 @@ $('file').onchange=async e=>{
   if(['mov','mp4','m4v'].includes(format))return orbit.open(null,f)
   if(f.size>(format==='json'?46:32)*1024*1024)throw Error('文件超过 32 MB')
   if(['jpg','jpeg','png','webp'].includes(format))return tracer.photo(f)
-  if(format==='json'){tab('edit');return change(JSON.parse(await f.text()))}
+  if(format==='json'){tab('edit');return change(JSON.parse(await f.text()),true,true,false,'open')}
   if(!['3mf','stl'].includes(format))throw Error('请使用未切片的 3MF、STL、设计 JSON、图片或环拍视频')
   loadMesh(f,format)
  }catch(err){say(err.message,true)}

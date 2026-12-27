@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "alpha-x-studio": {
+      "command": "python3",
+      "args": ["-I", "-B", "${CLAUDE_PLUGIN_ROOT}/studio_mcp.py"]
+    }
+  }
+}

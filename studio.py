@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local Alpha-X Studio. All geometry in millimetres. No cloud or print API."""
+"""Local Alpha-X Studio. All geometry in millimetres. Optional local Agent plugin. No printer network API."""
 import re, argparse,base64,json,math,secrets,sys,threading,webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
@@ -9,6 +9,7 @@ from collections import Counter
 import numpy as np
 import io, zipfile
 import geometry,bambu,formats3d,reconstruction,multiview,orbit
+import agent_bridge, model_chat, part_features
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'projects'
@@ -49,6 +50,9 @@ def metrics(parts,profile):
 def model(spec,profile):
     key=spec['key']; p=spec.get('params',{})
     components=None
+    mods=spec.get('partEdits',{})
+    if mods and key=='multiview':
+        raise ValueError('四视图和环拍请使用原生零件修改')
     if key=='mesh':
         raw=base64.b64decode(spec['data'],validate=True)
         if len(raw)>MAX: raise ValueError('文件超过 32 MB')
@@ -59,6 +63,7 @@ def model(spec,profile):
             part['vertices']=(np.array(part['vertices'])*scale).tolist()
         if p.get('split'):
             parts=formats3d.split_parts(parts)
+            if mods: part_features.modify(parts,mods)
             components=[dict(name=part['name'],size=np.ptp(part['vertices'],axis=0).round(4).tolist())
                         for part in parts]
             index=p.get('part')
@@ -75,9 +80,15 @@ def model(spec,profile):
     elif key=='trace':
         parts=reconstruction.build(p)
     else: parts=geometry.make(key,p)
+    if mods and not (key=='mesh' and p.get('split')):
+        part_features.modify(parts,mods)
     stats=metrics(parts,profile)
+    if mods and (len(parts)>1 or components):
+        stats['warnings'].append('单件已修改，请复核装配、打印位置和相邻零件间隙。')
     if key=='tray' and profile.get('nozzle') and min(p.get('wall',2.4),p.get('base',2.4))<profile['nozzle']*2:
         stats['warnings'].append('壁厚或底厚不足两倍喷嘴直径，请检查线宽和层数')
+    for part in parts:
+        part['dimensions']=np.ptp(part['vertices'],axis=0).round(3).tolist()
     result=dict(parts=parts,stats=stats)
     if key=='multiview':
         result['multiview']=info
@@ -146,6 +157,23 @@ def project(spec,result,profile,folder=None,step=False):
     return path
 
 def execute(action,spec,folder=None):
+    if action=='part-stl':
+        design,index=spec['spec'],spec['index']
+        result=model(design,{})
+        parts=result['parts']
+        p=design.get('params',{})
+        if design['key']=='multiview' or (design['key']=='mesh' and p.get('split')):
+            if p.get('part') is not None:
+                if index!=p['part']+1:raise ValueError('选择与当前模型不一致')
+                index=1
+        if type(index)!=int or not 1<=index<=len(parts):raise ValueError('请选择一个零件')
+        part=parts[index-1]
+        v=np.asarray(part['vertices'],dtype=float)
+        center=(v.min(0)+v.max(0))/2
+        center[2]=v[:,2].min()
+        return formats3d.encode([{**part,'vertices':(v-center).tolist()}],'stl')
+    if action=='chat':
+        return model_chat.turn(spec,model,bambu.status())
     if action=='silhouette':return multiview.silhouette(spec)
     if action=='recognise':
         return reconstruction.recognise(spec)
@@ -206,7 +234,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
-        self.end_headers();self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError,ConnectionResetError):
+            self.close_connection=True
     def host_ok(self):return self.headers.get('Host')==self.server.host
     def do_GET(self):
         if not self.host_ok():return self.reply(403,{})
@@ -228,7 +260,11 @@ class Handler(BaseHTTPRequestHandler):
                 options=json.loads(self.headers.get('X-Orbit-Options','{}'))
                 return self.reply(200,orbit.receive(self.rfile,n,options))
             if not 0<n<46*1024*1024:raise ValueError('请使用 32 MB 以内的模型')
-            data=execute(self.path[1:],json.loads(self.rfile.read(n)))
+            body=json.loads(self.rfile.read(n))
+            if self.path.startswith('/agent-'):
+                data=agent_bridge.route(self.server,self.path[7:],body,model)
+            else:
+                data=execute(self.path[1:],body)
             self.reply(200,data,'application/octet-stream' if isinstance(data,bytes) else 'application/json')
         except Exception as e:self.reply(400,dict(error=str(e)[:300]))
 def serve(spec,browser=True,port=0):
@@ -240,6 +276,7 @@ def serve(spec,browser=True,port=0):
         if browser:webbrowser.open(url)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
+        finally:agent_bridge.close(server)
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)

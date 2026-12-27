@@ -1,0 +1,15 @@
+{
+  "name": "alpha-x-3d-studio",
+  "version": "0.2.0",
+  "description": "Read and edit the active Alpha-X 3D Studio design or one selected part.",
+  "author": {
+    "name": "Harris · Alpha X Lab"
+  },
+  "license": "MIT",
+  "mcpServers": "./codex-mcp.json",
+  "interface": {
+    "displayName": "Alpha-X 3D Studio",
+    "shortDescription": "Edit a local 3D design in conversation",
+    "developerName": "Alpha X Lab"
+  }
+}
