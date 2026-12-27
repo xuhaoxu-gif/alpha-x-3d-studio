@@ -1,3 +1,5 @@
+import {createLibrary} from './library.js'
+import {placement,poseEditor,markDimensions,sizeOf,format} from './inspection.js'
 import {createChat} from './chat.js'
 import {createOrbit} from './orbit.js'
 import {createMultiview} from './multiview.js'
@@ -9,6 +11,12 @@ let spec,model,changing=false,seq=0,busy=false,past=[],future=[],color='#3886dc'
 const icons={import:'M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6',save:'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-8h10v8',download:'M12 3v13m-5-5 5 5 5-5M3 15v6h18v-6',undo:'M9 5 3 11l6 6M3 11h12a6 6 0 0 1 6 6v2',redo:'M15 5l6 6-6 6m6-6H9a6 6 0 0 0-6 6v2',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M9 9h6v6H9z',plan:'M3 4h18v16H3zM7 8h10v8H7z',edges:'M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5m-10 5v10M2 17l10-5 10 5',pin:'M19 10c0 6-7 12-7 12S5 16 5 10a7 7 0 1 1 14 0M15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0',up:'M12 20V4m-7 7 7-7 7 7',open:'M14 3h7v7M21 3l-11 11M9 5H3v16h16v-6'}
 document.querySelectorAll('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+icons[b.dataset.i]+'"/></svg>'))
 function say(s,e=false){clearTimeout(timer);$('msg').textContent=s;$('msg').className='float'+(e?' error':'');$('msg').hidden=false;timer=setTimeout(()=>$('msg').hidden=true,e?6500:3500)}
+const codexPanel=!demo&&!!window.boot.codexPanel&&/^#codex(?:\/saved\/[0-9a-z_-]+)?$/.test(location.hash)
+if(codexPanel){
+ document.body.classList.add('codex')
+ $('mode').textContent='Codex · 本机预览'
+ $('chatTab').textContent='Codex'
+}
 let chat
 function tab(t){
  if(t==='chat')$('msg').hidden=true
@@ -36,7 +44,8 @@ const group=new T.Group();scene.add(group)
 scene.add(new T.HemisphereLight(0xeaf5ff,0x91a1b2,1.85))
 const key=new T.DirectionalLight(0xfff6ea,2.1);key.position.set(-100,-120,240);scene.add(key)
 const back=new T.DirectionalLight(0xd2e6ff,1);back.position.set(80,180,90);scene.add(back)
-let grid,span=200,fitHeight=0,shadow,center=new T.Vector3()
+let mode='bed',layout,focus=null,solo=false,boxes=[],sceneBox,topPad=0,bottomPad=0,defaultColors=true
+let grid,span=200,fitHeight=0,fitWidth=0,shadow,center=new T.Vector3()
 const canvas=document.createElement('canvas');canvas.width=canvas.height=256
 const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(128,128,5,128,128,128)
 grad.addColorStop(0,'#16273966');grad.addColorStop(.7,'#16273932');grad.addColorStop(1,'#16273900');ctx.fillStyle=grad;ctx.fillRect(0,0,256,256)
@@ -44,8 +53,16 @@ shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.Ca
 function draw(){
  if(!model)return
  renderer?.render(scene,camera)
+ if(layout&&sceneBox&&$('measureToggle').classList.contains('on')){
+  const selected=focus==null?null:boxes[focus]
+  const round=layout.cleanJar&&(!!selected||(mode==='assembly'&&boxes[0].min.x===boxes[1].min.x))
+  const ratio=layout.mouthRatio
+  const mouth=round&&ratio&&focus===0&&(mode!=='assembly'||solo)?format(sizeOf(selected)[0]*ratio):null
+  markDimensions({camera,view,box:selected||sceneBox,boxes,jar:round||layout.cleanJar&&mode==='explode',
+   selected:focus,explode:mode==='explode',mouth,top:topPad,bottom:bottomPad})
+ }
  for(let [i,el] of [...$('pins').children].entries()){
-  let note=spec.notes[i],obj=group.children[note.part];if(!obj){el.hidden=true;continue}
+  let note=spec.notes[i],obj=group.children[note.part];el.hidden=!obj?.visible;if(el.hidden)continue
   let pt=obj.localToWorld(new T.Vector3(...note.xyz)).project(camera)
   el.style.left=(pt.x+1)*50+'%';el.style.top=(1-pt.y)*50+'%'
  }
@@ -56,24 +73,34 @@ function resize(){
  if(!w||!h)return
  renderer?.setPixelRatio(Math.min(2,devicePixelRatio));renderer?.setSize(w,h,false)
  // Leave room above and below the model for the toolbars.
- let s=Math.max(span*.92,span*h/w*1.15,fitHeight*h/Math.max(h*.58,h-218))
- Object.assign(camera,{top:s/2,bottom:-s/2,left:-s*w/h/2,right:s*w/h/2})
+ topPad=$('top').offsetTop+$('top').offsetHeight+3
+ bottomPad=h-($('command').offsetHeight?$('command'):$('bottom')).offsetTop+3
+ $('scene').style.setProperty('--refY',topPad+'px')
+ const extra=$('measureToggle').classList.contains('on')?54:10
+ const s=Math.max(span*.88,fitWidth*h/Math.max(90,w-2*extra-14),fitHeight*h/Math.max(65,h-topPad-bottomPad-extra-8))
+ const shift=(topPad-bottomPad)*s/2/h
+ Object.assign(camera,{top:s/2+shift,bottom:-s/2+shift,left:-s*w/h/2,right:s*w/h/2})
  camera.updateProjectionMatrix();draw()
 }
-new ResizeObserver(resize).observe(view)
+const watcher=new ResizeObserver(resize)
+for(const el of [view,$('top'),$('command'),$('bottom')])watcher.observe(el)
 function fit(plan=false){
- let box=new T.Box3().setFromObject(group),size=box.getSize(new T.Vector3())
+ if(!sceneBox)return
+ let box=sceneBox,size=box.getSize(new T.Vector3())
  center=box.getCenter(new T.Vector3())
  span=Math.max(.1,Math.hypot(size.x,size.y,size.z))
- camera.zoom=1;camera.position.copy(center).addScaledVector(plan?new T.Vector3(0,-.00001,1):new T.Vector3(.78,-1.26,1.06),span*2)
+ camera.zoom=1;camera.position.copy(center).addScaledVector(plan?new T.Vector3(0,-.00001,1):new T.Vector3(.78,-1.26,mode==='explode'&&layout.jar&&!solo ? .57 : 1.06),span*2)
  controls.target.copy(center);controls.update()
  const up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion),point=new T.Vector3()
- fitHeight=0
+ const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion)
+ fitHeight=fitWidth=0
  for(const mesh of group.children){
+  if(!mesh.visible)continue
   const vertices=mesh.geometry.attributes.position
   for(let i=0;i<vertices.count;i++){
    point.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld).sub(center)
    fitHeight=Math.max(fitHeight,2*Math.abs(point.dot(up)))
+   fitWidth=Math.max(fitWidth,2*Math.abs(point.dot(right)))
   }
  }
  resize()
@@ -82,7 +109,7 @@ $('fit').onclick=()=>fit();$('plan').onclick=()=>fit(true)
 $('edges').onclick=()=>{let on=$('edges').classList.toggle('on');group.children.forEach(m=>m.material.wireframe=on);draw()}
 function clearGroup(){
  for(let m of [...group.children]){m.geometry.dispose();m.material.dispose();group.remove(m)}
- if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose()}
+ if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose();grid=null}
 }
 function hinge(angle){
  if(spec.key!=='hinge')return
@@ -96,44 +123,140 @@ function hinge(angle){
   p.rotation.x=Math.PI/2;p.position.set(0,length/2+2+gap,-length/2-6)
  }
  $('deg').textContent=assembled?angle+'°':'铺板';$('resetAngle').textContent=assembled?'铺板':'装配'
- shadow.visible=!assembled;draw()
 }
-$('angle').oninput=()=>{let first=!assembled;hinge(+$('angle').value);if(first)fit()}
-$('resetAngle').onclick=()=>{hinge(assembled?null:+$('angle').value);fit()}
+$('angle').oninput=()=>useMode('assembly')
+$('resetAngle').onclick=()=>useMode(assembled?'bed':'assembly')
 let photoAssembly=false
 function previewColor(i){
+ if(layout?.jar&&defaultColors)return i?'#1f6459':'#89beaa'
  return model?.multiview&&model.parts.length>1&&i%3!==0?
   ['','#e79a43','#3ca391'][i%3]:(i===2?'#df9947':color)
 }
-function buildMeshes(reset){
- clearGroup()
- for(let [i,p] of model.parts.entries()){
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.vertices.flat(),3));g.setIndex(p.faces.flat());g.computeVertexNormals()
-  let m=new T.Mesh(g,new T.MeshStandardMaterial({color:previewColor(i),roughness:.62,metalness:.08,flatShading:true,side:T.DoubleSide,wireframe:$('edges').classList.contains('on')}))
-  if(photoAssembly){
-   const {reference,offsets}=model.multiview
-   m.position.fromArray(offsets[i]).sub(new T.Vector3(reference[0]/2,reference[1]/2,0))
-  }
-  group.add(m)
- }
- let box=new T.Box3().setFromObject(group),mid=box.getCenter(new T.Vector3()),[w,d,h]=box.getSize(new T.Vector3()).toArray()
- let unit=Math.max(.1,10**Math.floor(Math.log10(Math.max(w,d,h)/4)))
- grid=new T.GridHelper(80*unit,80,0xa8bacd,0xb7c4d4);grid.rotation.x=Math.PI/2;grid.position.set(mid.x,mid.y,box.min.z-.002)
- grid.material.transparent=true;grid.material.opacity=.38;grid.material.depthWrite=false;scene.add(grid)
- shadow.position.set(mid.x,mid.y,box.min.z-.001);shadow.scale.set(w*1.48,d*1.55,1);shadow.visible=true
- $('assembly').hidden=spec.key!=='hinge';assembled=false;hinge(null)
- if(reset||Math.hypot(w,d,h)>span*1.25||Math.hypot(w,d,h)<span*.6)fit();draw()
+const refreshPoses=poseEditor(()=>({spec,model,layout}),next=>{
+ if(changing)return
+ chat?.select(null)
+ change(next,true,true,false,'pose')
+})
+function styleSelection(){
+ const picker=$('partFocus')
+ picker.value=focus==null?'':String(focus)
+ $('soloView').disabled=$('partDownload').disabled=focus==null
+ $('soloView').classList.toggle('on',solo)
+ $('soloView').textContent=solo?'返回':'单看'
+ $('soloView').title=solo?'返回全部零件':'单独查看选中的零件'
+ group.children.forEach((m,i)=>{
+  const dim=focus!=null&&focus!==i
+  m.visible=!solo||!dim
+  m.material.opacity=dim ? .24 : 1
+  m.material.transparent=dim
+  m.material.depthWrite=!dim
+  m.material.emissive.set(focus===i?'#08203a':'#000000')
+  m.material.needsUpdate=true
+ })
 }
+function arrange(reset=true){
+ if(!layout)return
+ const many=group.children.length>1
+ const unsplit=spec.key==='mesh'&&!model.components
+ const selectedMode=solo?'bed':mode
+ photoAssembly=!!(model.multiview&&mode==='assembly')
+ layout.position(selectedMode)
+ if(spec.key==='hinge'&&selectedMode!=='explode')hinge(selectedMode==='assembly'?+$('angle').value:null)
+ else assembled=false
+ $('assembly').hidden=spec.key!=='hinge'||solo||mode==='explode'
+ $('partBar').hidden=!many||demo||unsplit
+ $('backToSet').hidden=!(spec.params.part!=null&&(model.components||model.multiview))
+ $('combineView').hidden=!many||unsplit
+ $('combineView').textContent=layout.known?'组合':'原位'
+ $('combineView').title=layout.known?'查看组装后的尺寸':'文件未提供装配位置。可在「设计」设置组合位置'
+ $('bedView').hidden=!many||unsplit||!layout.known
+ $('explodeView').hidden=!many&&!unsplit
+ $('explodeView').textContent=unsplit?'拆分零件':'拆分'
+ for(const [id,key] of [['combineView','assembly'],['explodeView','explode'],['bedView','bed'],['mvAssemble','assembly'],['mvBed','bed']]){
+  const on=mode===key&&!solo
+  $(id).classList.toggle('on',on)
+  $(id).setAttribute('aria-pressed',String(on))
+ }
+ styleSelection()
+ boxes=group.children.map(o=>new T.Box3().setFromObject(o,true))
+ sceneBox=new T.Box3()
+ boxes.forEach((b,i)=>{if(group.children[i].visible)sceneBox.union(b)})
+ const mid=sceneBox.getCenter(new T.Vector3()),[w,d,h]=sceneBox.getSize(new T.Vector3()).toArray()
+ if(grid){scene.remove(grid);grid.geometry.dispose();grid.material.dispose()}
+ const unit=Math.max(.1,10**Math.floor(Math.log10(Math.max(w,d,h)/4)))
+ grid=new T.GridHelper(80*unit,80,0xa8bacd,0xb7c4d4);grid.rotation.x=Math.PI/2;grid.position.set(mid.x,mid.y,sceneBox.min.z-.002)
+ grid.material.transparent=true;grid.material.opacity=.38;grid.material.depthWrite=false;scene.add(grid)
+ shadow.position.set(mid.x,mid.y,sceneBox.min.z-.001);shadow.scale.set(w*1.48,d*1.55,1)
+ shadow.visible=!assembled&&mode!=='explode'
+ showDimensions()
+ if(reset||Math.hypot(w,d,h)>span*1.25||Math.hypot(w,d,h)<span*.6)fit()
+ else resize()
+}
+function buildMeshes(reset,restart,reason){
+ clearGroup()
+ for(const p of model.parts){
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.vertices.flat(),3));g.setIndex(p.faces.flat());g.computeVertexNormals()
+  group.add(new T.Mesh(g,new T.MeshStandardMaterial({roughness:.62,metalness:.08,flatShading:true,side:T.DoubleSide,wireframe:$('edges').classList.contains('on')})))
+ }
+ layout=placement(spec,model,group.children)
+ if(restart||model.parts.length===1){
+  focus=null;solo=false
+  mode=(model.parts.length>1&&(model.multiview||layout.custom||layout.jar&&model.components))?'assembly':'bed'
+  if(restart)defaultColors=true
+ }
+ if(focus>=model.parts.length){focus=null;solo=false}
+ if(reason==='pose'){solo=false;mode='assembly'}
+ if(!layout.known&&mode==='bed'&&model.components)mode='assembly'
+ if(reason==='explode'&&model.parts.length>1){mode='explode';solo=false}
+ if(reason==='explode'&&model.parts.length===1)say('只找到一个连续实体，未找到可拆开的独立零件。')
+ const list=$('partFocus')
+ list.replaceChildren(new Option('全部 · '+model.parts.length+' 件',''))
+ for(const [i,o] of group.children.entries()){
+  const part=model.parts[i]
+  o.material.color.set(previewColor(i))
+  list.add(new Option((i+1)+' · '+part.name.split(' · ')[0],i))
+  list.lastChild.title=part.name+' / '+part.dimensions.join(' × ')+' mm'
+ }
+ refreshPoses()
+ arrange(reset)
+}
+function useMode(next){
+ if(!model||changing)return
+ if(next==='explode'&&spec.key==='mesh'&&!model.components){
+  return change({...spec,notes:[],params:{...spec.params,split:true,part:null}},true,true,false,'explode')
+ }
+ if(solo)solo=false
+ mode=next
+ chat?.select(null)
+ arrange()
+}
+$('backToSet').onclick=()=>change({...spec,notes:[],params:{...spec.params,part:null}})
+$('combineView').onclick=()=>useMode('assembly')
+$('explodeView').onclick=()=>useMode('explode')
+$('bedView').onclick=()=>useMode('bed')
+$('measureToggle').onclick=()=>{
+ const on=$('measureToggle').classList.toggle('on')
+ $('measureToggle').setAttribute('aria-pressed',String(on))
+ $('measureLayer').replaceChildren()
+ resize()
+}
+$('partFocus').onchange=e=>chat?.select(e.target.value===''?null:Number(e.target.value)+1)
+$('soloView').onclick=()=>{if(focus!=null){solo=!solo;arrange()}}
+$('partDownload').onclick=()=>$('aiSingle').click()
 function nodes(id,values,tag='div'){$(id).replaceChildren(...values.map(v=>{let n=document.createElement(tag);n.textContent=v;return n}))}
 function notes(){let ns=spec.notes||[];nodes('pins',ns.map((_,i)=>'● '+(i+1)),'span');nodes('pinlist',ns.map((n,i)=>(i+1)+'. '+n.text));draw()}
 $('pin').onclick=()=>{pinning=$('pin').classList.toggle('on');if(pinning)say('请点选模型表面，添加修改意见')}
 let down
 view.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]})
 view.addEventListener('click',e=>{
- if((!pinning&&!chat?.active)||!model||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
+ if((!pinning&&(!chat||(!chat.active&&model?.parts.length===1)))||!model||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  let r=new T.Raycaster();r.setFromCamera({x:2*e.offsetX/view.clientWidth-1,y:1-2*e.offsetY/view.clientHeight},camera)
- let hit=r.intersectObjects(group.children)[0]
- if(!pinning){chat.select(hit?group.children.indexOf(hit.object)+1:null);return}
+ let hit=r.intersectObjects(group.children.filter(o=>o.visible))[0]
+ if(!pinning){
+  if(spec.key==='mesh'&&!model.components&&model.parts.length>1){say('请先点「拆分零件」以独立选择和修改。');return}
+  chat.select(hit?group.children.indexOf(hit.object)+1:null)
+  return
+ }
  if(!hit)return
  let text=prompt('标注内容（会随设计 JSON 保存）')
  if(text){push();(spec.notes??=[]).push({text,part:group.children.indexOf(hit.object),xyz:hit.object.worldToLocal(hit.point).toArray()});notes();chat?.dirty()}
@@ -141,7 +264,7 @@ view.addEventListener('click',e=>{
 })
 for(let c of ['#3886dc','#f0a143','#50a99a','#424f60','#e8e9e6']){
  let b=document.createElement('button');b.style.background=c;b.title=c;b.className=color===c?'active':''
- b.onclick=()=>{color=c;for(let a of $('colors').children)a.classList.toggle('active',a===b);group.children.forEach((m,i)=>m.material.color.set(previewColor(i)));draw()};$('colors').append(b)
+ b.onclick=()=>{color=c;defaultColors=false;for(let a of $('colors').children)a.classList.toggle('active',a===b);group.children.forEach((m,i)=>m.material.color.set(previewColor(i)));draw()};$('colors').append(b)
 }
 function fields(k){return k==='mesh'?{scale:['缩放 %',100,1,1000,1]}:templates[k]?.params||{}}
 function defaults(k){return k==='custom'?{layers:[{height:5,add:[['rect',0,0,88,46,6]],cut:[['circle',0,0,15]]}]}:Object.fromEntries(Object.entries(fields(k)).map(([k,v])=>[k,v[1]]))}
@@ -166,7 +289,9 @@ function reconstructionPanel(){
    list.replaceChildren(new Option('全部零件 · '+parts.length+' 件',''))
    parts.forEach((part,i)=>list.add(new Option((i+1)+'  '+part.name+'  /  '+part.size.join(' × ')+' mm',i)))
    list.value=p.part??''
-   $('meshInfo').textContent=parts.length===1?'仅找到一个独立实体。':p.part==null?'选择零件后可单独导出。缩放比例对整个样例生效。':'当前零件已居中落床。模型文件只导出所选件，设计 JSON 保留完整样例。'
+   $('meshInfo').textContent=parts.length===1?'仅找到一个独立实体。':p.part==null?
+    (layout.known?'可在视图中选中单件并导出 STL。':'当前使用文件原始位置。请展开「组合位置」设置装配坐标。')+' 下拉框切换单件打印。':
+    '当前零件已居中落床。模型文件只导出所选件，设计 JSON 保留完整样例。'
   }
  }
  if(key==='trace'){
@@ -188,7 +313,7 @@ function panel(){
  for(let [k,[label,d,a,b,s]] of Object.entries(fields(spec.key)))param('params',label,spec.params[k],a,b,s,v=>change({...spec,params:{...spec.params,[k]:v}},false))
  reconstructionPanel()
  multi.panel(spec.params,model.multiview,photoAssembly)
- $('prompt').placeholder=({multiview:'在右侧选择零件并修改尺寸',trace:'点击「编辑草图 / 照片」修改轮廓',tray:'试试「宽 180，壁厚 3，分成 4 格」',mount:'试试「板厚 5，孔径 6」',spacer:'试试「外径 30，内径 12」',hinge:'试试「间隙 0.4，销轴直径 5」',mesh:'试试「缩放 120」'})[spec.key]||'编辑右侧分层 JSON，或交给 Agent 修改'
+ $('prompt').placeholder=window.boot.codexChat?'告诉 Codex 你想做什么…':({multiview:'在右侧选择零件并修改尺寸',trace:'点击「编辑草图 / 照片」修改轮廓',tray:'试试「宽 180，壁厚 3，分成 4 格」',mount:'试试「板厚 5，孔径 6」',spacer:'试试「外径 30，内径 12」',hinge:'试试「间隙 0.4，销轴直径 5」',mesh:'试试「缩放 120」'})[spec.key]||'编辑右侧分层 JSON，或交给 Agent 修改'
  $('reset').disabled=['mesh','trace','multiview'].includes(spec.key)
 }
 const beam={L:80,b:20,h:5,F:5,E:2500}
@@ -199,17 +324,22 @@ function calc(){
 for(let [k,label,max] of [['L','长度 mm',300],['b','宽度 mm',100],['h','厚度 mm',30],['F','端力 N',100],['E','模量 MPa',5000]])param('beam',label,beam[k],.1,max,.1,v=>{beam[k]=v;calc()})
 calc()
 function showDimensions(){
- const size=photoAssembly?new T.Box3().setFromObject(group).getSize(new T.Vector3()).toArray().map(n=>Number(n.toFixed(3))):model.stats.size
- $('dimensions').textContent=(photoAssembly?'装配 ':'')+size.join(' × ')+' mm'
+ if(!sceneBox)return
+ const single=model.parts.length===1, selected=focus!=null&&boxes[focus]&&!single
+ let prefix=selected?'第 '+(focus+1)+' 件 ':single?'':mode==='bed'?'铺板 ':layout.known?'装配 ':'原位 '
+ const dims=selected?sizeOf(boxes[focus]):(mode==='bed'||single?model.stats.size:sizeOf(sceneBox))
+ $('dimensions').textContent=mode==='explode'&&!selected?'拆分预览 · 点击零件查看尺寸 (mm)':prefix+dims.join(' × ')+' mm'
+ $('dimensions').title='宽 × 深 × 高，单位毫米。打印布局 '+model.stats.size.join(' × ')+' mm'
+ $('counter').textContent=(solo?'单件':model.stats.parts+' 件')+' · '+(solo?model.parts[focus].faces.length:model.stats.faces).toLocaleString()+' 面'
 }
 function report(){
  let s=model.stats
- showDimensions();$('counter').textContent=s.parts+' 件 · '+s.faces.toLocaleString()+' 面'
+ showDimensions()
  $('volume').textContent=s.volume+' cm³'
  $('closed').textContent=s.closed?'边界闭合':'需修复';$('closed').classList.toggle('warn',!s.closed)
  $('fits').textContent=s.fits===null?'待核对':s.fits?'尺寸适配':'超出范围';$('fits').classList.toggle('warn',!s.fits)
  $('warn').textContent=s.warnings.join('\n')
- $('stats').textContent=[(model.multiview?'打印布局 ':'')+s.size.join(' × ')+' mm',$('counter').textContent,$('closed').textContent+' · '+$('fits').textContent].join('\n')
+ $('stats').textContent=[(s.parts>1?'打印布局 ':'')+s.size.join(' × ')+' mm',s.parts+' 件 · '+s.faces.toLocaleString()+' 面',$('closed').textContent+' · '+$('fits').textContent].join('\n')
  $('report').textContent='';$('slice').disabled=$('bambu').disabled=!profile.installed||s.fits===false
  nodes('parts',model.parts.map(p=>p.name+' × 1'));nodes('steps',model.steps||templates[spec.key]?.steps||['核对单位和摆放方向。','检查每一层轮廓与支撑，先做小样。'],'li')
  notes()
@@ -221,22 +351,25 @@ async function api(action,data,signal,keepalive=false){
 }
 function sync(){$('undo').disabled=!past.length;$('redo').disabled=!future.length}
 function push(){if(spec){past.push({...spec,notes:spec.notes?.slice()});if(past.length>24)past.shift();future=[];sync()}}
-async function change(next,reset=true,history=true,strict=false,reason='manual'){
+async function change(next,reset=true,history=true,strict=false,reason='manual',signal){
  let id=++seq;changing=true
  try{
   if(!Object.hasOwn(templates,next.key)&&!Object.hasOwn(labels,next.key))throw Error('无法识别设计类型')
   next={...next,params:{...defaults(next.key),...next.params}}
   if(next.notes&&(!Array.isArray(next.notes)||next.notes.some(n=>!Array.isArray(n.xyz)||n.xyz.length!==3||!n.xyz.every(Number.isFinite)||!Number.isInteger(n.part)||typeof n.text!=='string')))throw Error('标注格式错误')
-  let m=demo?examples[next.key]:await api('preview',next)
+  let m=demo?examples[next.key]:await api('preview',next,signal)
+  signal?.throwIfAborted()
   if(id!==seq)return
   if(history)push()
-  spec=next;model=m;photoAssembly=!!(m.multiview&&m.parts.length>1)
+  const restart=!spec||spec.key!==next.key||reason==='open'||spec.data!==next.data||m.parts.length!==model.parts.length
+  spec=next;model=m
   if(next.key==='mesh'&&!$('choose').querySelector('[value="mesh"]'))$('choose').add(new Option(labels.mesh,'mesh'))
   const photoOption=$('choose').querySelector('[value="multiview"]')
   if(photoOption)photoOption.textContent=m.multiview?.orbit?'视频环拍重建':labels.multiview
   $('choose').value=next.key
   $('pins').replaceChildren()
-  buildMeshes(reset);panel();report();sync()
+  buildMeshes(reset,restart,reason);panel();report();sync()
+  if(next.key==='mesh')$('choose').selectedOptions[0].textContent=layout.jar?'茶叶罐':labels.mesh
   chat?.refresh(reason)
   return true
  }catch(e){if(strict)throw e;if(id===seq){say(e.message,true);if(spec){$('choose').value=spec.key;panel()}}}
@@ -245,18 +378,31 @@ async function change(next,reset=true,history=true,strict=false,reason='manual')
 $('undo').onclick=()=>{if(past.length){future.push(spec);change(past.pop(),true,false,false,'undo')}}
 $('redo').onclick=()=>{if(future.length){past.push(spec);change(future.pop(),true,false,false,'redo')}}
 $('reset').onclick=()=>change({key:spec.key})
-$('choose').onchange=e=>{if(e.target.value==='multiview'){$('choose').value=spec.key;multi.open()}else if(e.target.value==='trace'){$('choose').value=spec.key;tracer.open()}else if(e.target.value==='mesh'){$('choose').value=spec.key;$('file').click()}else{change({key:e.target.value},true,true,false,'open');if(!chat?.active)tab('edit')}}
+const library=demo?null:createLibrary({api,change,say,tab,photo:f=>tracer.photo(f),video:f=>orbit.open(null,f)})
+$('choose').onchange=e=>{
+ const value=e.target.value
+ if(library?.choose(value)){$('choose').value=spec?.key||'tray';return}
+ if(value==='multiview'||value==='trace'){
+  $('choose').value=spec.key
+  if(value==='trace')tracer.open()
+  else multi.open()
+ }else{
+  change({key:value},true,true,false,'open')
+  if(!chat?.active)tab('edit')
+ }
+}
 if(!demo)chat=createChat({
- api,tab,say,download,state:()=>({spec,model,seq,changing}),
+ api,tab,say,download,codexPanel,state:()=>({spec,model,seq,changing}),
  apply:(next,reason)=>change(next,true,true,true,reason),
  highlight(index){
-  group.children.forEach((m,i)=>{
-   const dim=index!=null&&index!==i
-   m.material.opacity=dim ? .32 : 1
-   m.material.transparent=dim
-   m.material.emissive.set(index===i?'#0a2448':'#000000')
-   m.material.needsUpdate=true
-  })
+  const refit=solo&&focus!==index
+  focus=index
+  if(index==null)solo=false
+  if(refit){arrange();return}
+  styleSelection();showDimensions()
+  if(index!=null&&!$('posePanel').hidden&&$('posePart').value!==String(index)){
+   $('posePart').value=index;$('posePart').onchange()
+  }
   draw()
  }
 })
@@ -268,11 +414,12 @@ for(let [id,action] of Object.entries({three:'3mf',stl:'stl',step:'step',save:'s
  let current=spec;busy=true;let el=$(id),orig=el.innerHTML;el.disabled=true;el.textContent='处理中…'
  try{
   let data=demo?new Blob([Uint8Array.from(atob(model.files[action]),c=>c.charCodeAt(0))]):await api(action,current)
+  if(action==='save')library?.refresh()
   if(data instanceof Blob)download(current.key+'.'+action,data)
   else if(action==='slice'){
    let text=[data.printer,data.process,data.filament,...data.preview.map(p=>p.layers+' 层 · '+p.filament_g+' g · '+p.estimate),...data.warnings,'未发送打印'].join('\n')
    if(spec===current)$('report').textContent=text;else say('上个版本的切片报告已保存')
-  }else say(action==='open'?'已请求打开几何模型，请在拓竹核对预设。':'版本已保存到 '+data.path)
+  }else say(action==='open'?'已请求打开几何模型，请在拓竹核对预设。':'版本已保存，可从「打开与导入」的近期保存中找到。')
  }catch(e){say(e.message,true)}finally{busy=false;el.innerHTML=orig;el.disabled=(id==='slice'||id==='bambu')&&(!profile.installed||model.stats.fits===false)}
 }
 $('json').onclick=()=>download(spec.key+'.json',new Blob([JSON.stringify(spec,null,2)]))
@@ -286,9 +433,7 @@ const orbit=createOrbit({api,token,apply:applyViews})
 const multi=createMultiview({
  api,download,orbit,apply:applyViews,
  layout(on){
-  photoAssembly=on;buildMeshes(true);showDimensions()
-  $('mvAssemble').classList.toggle('on',on)
-  $('mvBed').classList.toggle('on',!on)
+  useMode(on?'assembly':'bed')
  }
 })
 const tracer=createTracer({
@@ -303,7 +448,7 @@ const tracer=createTracer({
  reference:src=>{$('ref').querySelector('img').src=src;$('ref').hidden=false}
 })
 $('startTrace').onclick=()=>tracer.open(spec?.key==='trace'?spec.params:null)
-$('splitMesh').onclick=()=>change({...spec,notes:[],params:{...spec.params,split:true,part:null}})
+$('splitMesh').onclick=()=>useMode('explode')
 $('meshParts').onchange=e=>change({...spec,notes:[],params:{...spec.params,part:e.target.value===''?null:+e.target.value}})
 $('meshOutline').onclick=()=>{try{tracer.outline(model)}catch(e){say(e.message,true)}}
 function loadMesh(blob,format,split=false){
@@ -315,18 +460,13 @@ function loadMesh(blob,format,split=false){
 $('splitExample').onclick=async()=>{
  try{loadMesh(await api('3mf',{key:'hinge'}),'3mf',true)}catch(e){say(e.message,true)}
 }
-$('load').onclick=()=>$('file').click()
 $('dismiss').onclick=()=>{$('ref').hidden=true;$('ref').querySelector('img').removeAttribute('src')}
-$('file').onchange=async e=>{
- let f=e.target.files[0];e.target.value='';if(!f)return
- try{
-  let format=f.name.split('.').pop().toLowerCase()
-  if(['mov','mp4','m4v'].includes(format))return orbit.open(null,f)
-  if(f.size>(format==='json'?46:32)*1024*1024)throw Error('文件超过 32 MB')
-  if(['jpg','jpeg','png','webp'].includes(format))return tracer.photo(f)
-  if(format==='json'){tab('edit');return change(JSON.parse(await f.text()),true,true,false,'open')}
-  if(!['3mf','stl'].includes(format))throw Error('请使用未切片的 3MF、STL、设计 JSON、图片或环拍视频')
-  loadMesh(f,format)
- }catch(err){say(err.message,true)}
+async function start(){
+ const saved=codexPanel&&location.hash.split('/saved/')[1]
+ if(saved){
+  await library.openId(saved,'保存的版本')
+  if(!spec)await change(window.boot.spec)
+ }else await change(window.boot.spec)
+ if(spec&&codexPanel){tab('chat');chat.connect()}
 }
-change(window.boot.spec)
+start()

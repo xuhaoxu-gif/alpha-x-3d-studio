@@ -1,8 +1,15 @@
 # Alpha-X 3D Studio · Agent 插件
 
-这个目录提供本机 stdio MCP 服务。要看到模型，还需要启动 Alpha-X 3D Studio v0.2.0 工作台。宿主需要可用的 Python 3.11+，与工作台在同一台 Mac 或 Linux 电脑、同一个系统账户下运行。插件只用 Python 标准库，模型和账号由宿主管理。
+这个目录提供本机 stdio MCP 服务。要看到模型，还需要启动 Alpha-X 3D Studio v0.3.0 工作台。宿主需要可用的 Python 3.11+，与工作台在同一台 Mac 或 Linux 电脑、同一个系统账户下运行。插件只用 Python 标准库，模型和账号由宿主管理。
 
-## 启用
+**需要 Codex 自动启动时，请下载完整包。** 轻量插件只提供读设计与提交修改两个工具。完整包在安装 Python 依赖后，从项目根目录执行以下命令注册启动器。打开项目并新建 Codex 会话，可直接说「打开茶叶罐样例」。请勿同时加载两套同名服务。
+
+```sh
+codex mcp add alpha-x-studio -- "$PWD/.venv/bin/python" -B "$PWD/codex_studio.py" mcp
+codex mcp get alpha-x-studio
+```
+
+## 手动连接已有工作台
 
 在解压后同时包含 `plugin/` 和 `.agents/` 的上级目录打开终端，选择一种方式。
 

@@ -40,6 +40,7 @@ class Bridge:
         self.session = secrets.token_hex(24)
         self.workspace = secrets.token_hex(6)
         self.active = True
+        self.codex_panel = False
         self.read = False
         self.pending = None
         self.seen = time.monotonic()
@@ -99,6 +100,10 @@ class Bridge:
                     item['confirmed'] = True
                     item['revision'] = self.revision
                 self.cancel()
+            elif action == 'heartbeat':
+                # Don't let a concurrent host edit arrive after an in-panel turn.
+                if self.pending:
+                    self.cancel()
             elif action == 'poll':
                 if self.pending:
                     return {'edit':self.pending}
@@ -110,7 +115,7 @@ class Bridge:
         method = args['method']
         with self.condition:
             if method == 'ping':
-                return {'active':self.live()}
+                return {'active':self.live(),'codex_panel':self.codex_panel}
             if not self.live():
                 raise ValueError('工作台已断开')
             if self.pending:
@@ -147,6 +152,7 @@ def route(owner, action, body, model):
             if len(owner.agents) >= 8:
                 raise ValueError('请先关闭不用的工作台连接')
             conn = Bridge(model, body)
+            conn.codex_panel = bool(getattr(owner,'auto_link',False))
             owner.agents[conn.session] = conn
             threading.Thread(target=conn.run, args=(owner,), daemon=True).start()
             return dict(session=conn.session, workspace=conn.workspace, revision=conn.revision)

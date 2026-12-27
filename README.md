@@ -1,63 +1,96 @@
 # Alpha-X 3D Studio
 
-[![Version v0.2.0](https://img.shields.io/badge/Version-v0.2.0-2563eb)](package.json) [![Tests 58 cases](https://img.shields.io/badge/Tests-58%20cases-4d9615)](#开发与验证) [![License MIT](https://img.shields.io/badge/License-MIT-13935f)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3278ad)](requirements.txt) [![Viewer Three.js](https://img.shields.io/badge/Viewer-Three.js-6e50ba)](web/app.js) [![Export STL | 3MF | STEP](https://img.shields.io/badge/Export-STL%20%7C%203MF%20%7C%20STEP-44546b)](#保存与导出)
+[![Version v0.3.0](https://img.shields.io/badge/Version-v0.3.0-2563eb)](package.json) [![Tests 74 cases](https://img.shields.io/badge/Tests-74%20cases-4d9615)](#开发与验证) [![License MIT](https://img.shields.io/badge/License-MIT-13935f)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3278ad)](requirements.txt) [![Viewer Three.js](https://img.shields.io/badge/Viewer-Three.js-6e50ba)](web/app.js) [![Export STL | 3MF | STEP](https://img.shields.io/badge/Export-STL%20%7C%203MF%20%7C%20STEP-44546b)](#保存与导出)
 
-**在你常用的 Agent 里说需求，在工作台里看模型、改零件、导出打印文件。** 你可以从一张手绘图、几张照片或一段环拍视频开始，也可以直接打开已有的 STL 或 3MF。工作台在本机运行，接入 AI 时沿用宿主的账号和模型。
+**在 Codex 里说想做什么，在工作台看尺寸、拆开零件、导出打印文件。** 你也可以从手绘图、照片、环拍视频或现成的 STL、3MF 开始。工作台在本机运行，使用 Codex 时沿用已有登录。
 
-Local 3D modelling from sketches, photos and orbit videos. Edit parts through a local MCP plugin for your existing agent.
+[快速开始](#快速开始) · [茶叶罐实操](#用茶叶罐试一遍) · [手绘、照片和视频](#看图选建模方式) · [拆件与修改](#拆件与修改) · [保存与导出](#保存与导出) · [与 Claude 3D Builds 对比](#与-claude-3d-builds-对比)
 
-[快速开始](#快速开始) · [AI 对话](#ai-多轮对话建模) · [看图选建模方式](#看图选建模方式) · [拆件与修改](#拆件与修改) · [保存与导出](#保存与导出) · [对比 Claude 3D Builds](#与-claude-3d-builds-对比) · [完整操作指南](docs/guide.md)
+![工作台中的茶叶罐已合盖，标注外径 92 mm、高 100 mm，右侧显示两轮真实的 Codex 修改记录](docs/screens/tea-talk.jpg)
 
-![工作台通过本机 Agent 插件连续两次修改四孔安装板，右侧能看到外径 36 毫米、孔径从 16 改到 20 毫米](docs/screens/chat-boss.jpg)
+**茶叶罐合上盖子有多高？** 画布标的是 **100 mm**，右侧对话里却写着 **97 mm**。前者是合盖后的高度，后者是罐身和旋盖并排放在打印板上的最大高度。切到「铺板」就能看到差别。
 
-上图的四孔板厚 4 mm。第一轮加一个高出板面 12 mm 的圆形凸台，第二轮只扩大穿线孔。两轮完成后，整件仍为 100 × 64 × 16 mm。[下载可编辑的安装板设计](examples/mount-boss.json) · [安装本机 Agent 插件](docs/chat.md#安装插件)
+[茶叶罐设计 JSON](examples/tea-jar.json) · [生成螺纹、旋盖和试配环的脚本](examples/tea/tea_jar.py) · [对话与插件指南](docs/chat.md) · [建模与打印指南](docs/guide.md)
 
 ## 快速开始
 
-在 GitHub 的 Releases 下载并解压 `alpha-x-3d-studio-v0.2.0.zip`，或用 Git 克隆仓库。完整包已经包含插件。前端已打包，使用工作台无需安装 Node.js。建议使用 Python 3.11 或更高版本。macOS 首次可双击「安装并启动.command」，以后双击「启动工作台.command」。
+在 GitHub Releases 下载并解压 **`alpha-x-3d-studio-v0.3.0.zip`**，或克隆仓库。完整包包含工作台、启动器、插件和茶叶罐。名称含 `-plugin-` 的轻量包只适合连接已运行的工作台。
 
-也可以在项目根目录运行以下命令。
+在项目根目录打开终端，使用 Python 3.11 或更高版本。前端已打包，使用时无需 Node.js。
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -B studio.py serve
 ```
 
-浏览器会打开仅监听 `127.0.0.1` 的本地工作台。保留终端，按 Control + C 停止。
+**在 Codex 中自动调用**　macOS 或 Linux 上，先安装并登录 Codex CLI，再运行一次以下命令。已有旧版插件的用户请先看[升级说明](docs/chat.md#安装插件)，避免注册两套同名工具。
 
-**第一次试用**　点「设计」→「多角度照片建模」→「载入支架样例」→「重建并分件」。切换「装配预览」与「平铺打印」，看看两个零件怎样配合。内置样例用画布直接生成，和下方四视图示例的 JPEG 输入会有少量像素差异。
+```sh
+codex mcp add alpha-x-studio -- "$PWD/.venv/bin/python" -B "$PWD/codex_studio.py" mcp
+codex mcp get alpha-x-studio
+```
 
-视频功能还需要 `ffmpeg` 和 `ffprobe`。使用 Homebrew 的 Mac 可以运行 `brew install ffmpeg`。手绘、照片和模板功能不需要 FFmpeg。Bambu Studio 联动仅适用于 macOS。
+在 Codex 中打开这个项目，新建对话，按宿主提示允许调用工具。说「打开茶叶罐样例，帮我看看盖好后有多高，先别改」。支持内置浏览器的桌面会话可在右侧显示预览。只有终端时，打开 Codex 返回的本机网址即可。预览页会自动连接，无需再点连接按钮，也无需给工作台配置 API Key。
 
-## AI 多轮对话建模
+**先看模型**　也可以直接运行 `python -B codex_studio.py launch --example tea-jar`，打开返回的网址。结束时执行 `python -B codex_studio.py stop`。只用本地几何功能可运行 `python -B studio.py serve --local-only`，点「打开与导入」选择 `examples/tea-jar.json`。用 Control + C 停止普通工作台。
 
-### 接入本机 Agent
+macOS 也可双击「安装并启动.command」，之后双击「启动工作台.command」。普通启动会检测 Codex CLI，发送前请查看输入框下方的模式。视频建模需要 FFmpeg 与 ffprobe，使用 Homebrew 可运行 `brew install ffmpeg`。Bambu Studio 联动仅适用于 macOS。
 
-工作台提供 [MCP 插件](plugin/)，可以接入 Codex、Claude Code 或其他支持本机 stdio MCP 的 Agent。**在 Agent 中选择或切换大模型，工作台无需另填 API Key。** 保留原对话就能接着提要求。更换宿主后，先让它读取当前模型，原对话不会随设计文件转移。
+## 用茶叶罐试一遍
 
-1. 按[安装说明](docs/chat.md#安装插件)启用插件。打开工作台，选「四孔安装板」→「AI 对话」→「连接本机 Agent」。
-2. 回到原来的 Agent 对话，输入「用 Alpha-X 插件读取当前设计。在板中央加一个外径 36 mm、高出板面 12 mm 的凸台，中心开直径 16 mm 的通孔。」
-3. 在工作台核对外形，再说「把通孔扩大到 20 mm，保留凸台外径和高度。」右侧会显示实际修改。点「撤销修改」可以回到上一步。
+这只罐子按「内径至少 7 厘米，高约 10 厘米，带盖，考虑密封」设计。螺纹和密封槽由[生成脚本](examples/tea/tea_jar.py)构造。下面用已有的两件式样例，演示怎样在工作台继续改设计。点任意截图可放大。
 
-![四孔安装板初始状态，在 AI 对话里打开本机 Agent 连接](docs/screens/chat-connect.jpg)
+### Codex 自动调用
 
-### 只改选中的零件
+说出「打开茶叶罐样例」后，Codex 可根据[项目说明](AGENTS.md)调用 `studio_launch`。页面右侧出现绿色「Codex 已连接」，就可以接着问「罐口够不够 7 厘米」。当有多个预览时，用绿色状态旁的工作台编号指定要改哪一页。
 
-打开「可拆销合页」，在「AI 对话」里点模型的左页，或者在「修改范围」里选第 1 件。连接后对 Agent 说「只把左页加宽 2 毫米」，再说「把这一件改名为左侧铰链」。左页从 33.9 mm 变成 35.9 mm，右页和插销保持原样。点「单件 STL」就能单独导出左页。锁定时，修改整机或其他零件的请求会被拒绝。
+![茶叶罐样例在本机预览中打开，右侧 Codex 已自动连接，修改范围是整个模型的两件](docs/screens/tea-start.jpg)
 
-| 锁定左页后，右页和插销变为半透明 | 直接用本地指令改[四格收纳盘](examples/tray-handle.json) |
+### 自然语言连续修改
+
+保持「整个模型 · 2 件」，在右侧输入第一句。看到尺寸更新后，再发第二句。下面两轮都用已登录的 Codex CLI 实际执行。
+
+| 你说的话 | 合盖后的尺寸 | 铺板占用 |
+| --- | --- | --- |
+| 想试试小一号的效果。把整套茶叶罐等比例缩放到原来的 98%，罐身和旋盖一起改。 | 外径 90.16，高 98 mm | 190.12 × 90.16 × 95.06 mm |
+| 还是用原来的大小吧，恢复到 100%，保留这两个零件。 | 外径 92，高 100 mm | 194 × 92 × 97 mm |
+
+![第一轮缩小至 98%，画布显示外径 90.16 毫米和高度 98 毫米，第二轮结果见页首](docs/screens/tea-scale.jpg)
+
+页首是第二轮的结果。左右两处对话共用当前模型，各自保留聊天记录。要换模型，请在支持 MCP 的宿主中选择，再让它读取当前设计。[了解其他 Agent 与本地指令](docs/chat.md#其他本机-agent)
+
+### 尺寸标注、组合与拆分
+
+点「尺寸」开关标注。选「组合」看盖好后的外形，点「拆分」把两件拉开。再点罐身和「单看」，就能读到罐口**内径 72 mm**。外径 92 mm 包括壁厚和外侧纹理，不能用它判断能否放入直径 70 mm 的物品。
+
+| 拆分看配合位置 | 单看罐身，检查开口 |
 | --- | --- |
-| ![选中单个合页零件，通过插件加宽并改名](docs/screens/chat-part.jpg) | ![逐轮修改收纳盘尺寸并增加左侧把手](docs/screens/chat-iterations.jpg) |
+| ![罐身与旋盖沿装配轴分开，分别标出尺寸](docs/screens/tea-split.jpg) | ![罐身高 97 mm，外径 92 mm，开口内径 72 mm](docs/screens/tea-body.jpg) |
 
-**不连接 Agent 也能改尺寸。** 在工作台输入「收纳盘，宽 180，壁厚 3，分成 4 格」，再输入「再加宽 10 毫米」「进深改为 100」「在左边加一个把手」。盘体宽 190 mm，加上把手后总宽为 212 mm。工作台输入框只识别本地规则，开放式要求请发给 Agent。
+### 只改旋盖，再看打印布局
 
-截图来自实际工作台。安装板和合页由测试脚本通过插件提交建模操作，展示的是工作台收到的需求摘要和几何结果。[查看操作范围、数据流和验证方法](docs/chat.md)
+点旋盖，在「修改范围」确认选中第 2 件，再说「只把这件改名为『松绿旋盖』，尺寸不变」。修改后旋盖仍高 20.6 mm，罐身保持原样。只想重打盖子，选中它点「单件 STL」。需要整套时先点「铺板」，检查两件的位置，再从「导出」选择 3MF。
+
+| 单看旋盖，检查螺纹 | 锁定第 2 件，单独改名 |
+| --- | --- |
+| ![旋盖独立显示，外径 92 毫米，高 20.6 毫米](docs/screens/tea-lid.jpg) | ![Codex 仅将选中的第 2 件改名为松绿旋盖，保留尺寸](docs/screens/tea-part.jpg) |
+
+![罐身与旋盖分开铺板，打印占用宽 194、深 92、高 97 毫米](docs/screens/tea-bed.jpg)
+
+「拆分」拉开已有零件，「铺板」显示实际导出布局。切换视图不会切开实体，也不会改写打印位置。导入其他模型时可[设置组合位置](docs/guide.md#组合位置和打印位置)，或[按独立网格拆件](#网格拆件)。
+
+样例为内径 75 mm、线径 2.5 mm 的 O 形圈预留了密封槽。整体缩放也会改变螺纹和槽的尺寸。按原规格选圈时先恢复 100%，再用[短罐口试环](docs/guide.md#先试罐口和旋盖)检查配合。尚未实打或实测密封，装茶建议先用独立食品内袋。
+
+### 找回保存的茶叶罐
+
+点「保存版本」后，左上角选择框的「近期保存」会列出带时间的茶叶罐。也可以点「打开与导入」，直接选择存档，或把文件拖进窗口。「茶叶罐样例」保留原始尺寸，和你保存的版本分开显示。[找回旧版设计](docs/guide.md#重新打开保存的模型)
+
+![近期保存里有刚保存的茶叶罐，下方另有内置样例与文件拖放区](docs/screens/tea-recent.jpg)
 
 ## 看图选建模方式
 
-下面的截图都来自 Alpha-X 3D Studio。照片、线稿和视频采用仓库内的合成素材，方便你用相同输入复现。点图可以放大查看参数。在 GitHub 打开[示例 JSON](examples/) 后，点文件页的「Download raw file」下载，再点工作台右上角的「导入」继续编辑。
+下面的截图都来自 Alpha-X 3D Studio。照片、线稿和视频采用仓库内的合成素材，方便你用相同输入复现。点图可以放大查看参数。在 GitHub 打开[示例 JSON](examples/) 后，点文件页的「Download raw file」下载，再拖入工作台继续编辑。
 
 | 你手头有什么 | 从哪里开始 | 需要提供什么 |
 | --- | --- | --- |
@@ -155,34 +188,37 @@ python -B studio.py serve
 | --- | --- |
 | ![双层椭圆台平铺试切，含 T65535 警告和未发送打印提示](docs/screens/slice.jpg) | ![3MF、STL、STEP 和可编辑设计导出面板](docs/screens/export.jpg) |
 
-- **继续编辑**　点「保存版本」，工作台在 `projects/` 新建版本目录。也可单独下载设计 JSON，以后用「导入」打开。
-- **只打印一件**　「AI 对话」中用「单件 STL」。在四视图、环拍或拆件面板中单独显示零件后，也可从「制作」导出 STL 或 3MF。STL 按毫米导入，3MF 只含几何体。交给其他 CAD 软件时可用分面 STEP，文件不带参数历史。
+- **继续编辑**　点「保存版本」，工作台在 `projects/` 新建版本目录。也可单独下载设计 JSON，以后拖回工作台打开。
+- **只打印一件**　在 Codex 或「AI 对话」面板中用「单件 STL」。在四视图、环拍或拆件面板中单独显示零件后，也可从「制作」导出 STL 或 3MF。STL 按毫米导入，3MF 只含几何体。交给其他 CAD 软件时可用分面 STEP，文件不带参数历史。
 - **保留整套零件**　四视图或环拍模型可点「下载整件与分件包」。`original` 保留切分和修改前的整体，`part-01` 等是修改后的单件，另有 `parts.json` 和 `design.json`。
 - **本机试切**　macOS 可调用 [Bambu Studio](BAMBU.md)。截图里的 P2S 预设报出 `T65535` 工具指令警告，需要复核结束代码。工作台不会下发打印任务。
 
 ## 与 Claude 3D Builds 对比
 
-如果你已有常用的 Agent，想对着实物照片或视频逐件调整，再保存成本地文件，可以用 Alpha-X。需要在同一对话里查看剖面、演示运动或估算单件受力，可以参考 Claude 3D Builds。
+以茶叶罐为例，想看合盖后能否放进柜子、两件能否摆上打印板，可以在 Alpha-X 直接切换「组合」和「铺板」。想量模型上任意两点的距离，或剖开看内部结构，Claude 3D Builds 提供 Measure 和 Section。
 
-| 任务 | Alpha-X 3D Studio v0.2.0 | Claude 3D Builds |
+| 任务 | Alpha-X 3D Studio v0.3.0 | Claude 3D Builds |
 | --- | --- | --- |
-| 多轮对话 | 在已有 Agent 会话里提要求。插件读取当前设计，逐轮修改模板、分层轮廓或实体特征 | 在 Claude 对话里描述用途、尺寸和约束，生成后继续提要求 |
-| 模型选择 | 由宿主 Agent 选择模型，工作台无需额外密钥。支持本机 stdio MCP | 在 Claude 中使用。所列资料未说明接入第三方模型的流程 |
-| 单件修改 | 点选或按编号锁定，改名、调尺寸、开孔、添加或切除实体。支持单件 STL | 可在 Parts 面板精确改值，用 Change 圈选区域，或用 Edit by hand 手动修改 |
-| 撤销和版本 | 撤销、重做、保存本机版本和设计 JSON。切换选择或手动修改后会拒绝旧请求 | 可查看并恢复之前的设计版本 |
-| 手绘和照片 | 在画板绘制、识别线稿或剪影，逐条指定实体、孔、尺寸和高度 | 可附照片或草图，手绘形状，圈选要修改的区域 |
-| 四视图和环拍 | 逐张校对四个视图，也可从视频选帧、校准方位、补充顶视图 | 所列官方资料未说明专用四视图对齐或环拍视频自动选帧流程 |
-| 零件与装配 | 按独立网格或台阶拆分，手动设切面，单件改尺寸、补孔、检查重叠 | 按零件改尺寸，可测距、剖切查看内部或用爆炸视图查看装配 |
-| 运动与受力 | 合页角度演示和独立的矩形悬臂梁公式估算，不能模拟任意整机 | 可在物理场景中交互，并估算单件受力。应力测试不覆盖接头、倾倒和冲击 |
-| 导入已有设计 | 设计 JSON、STL、几何 3MF。暂不导入 STEP | 可打开 STEP、STL、3MF、OBJ，对话还可附 DXF 或 SVG |
-| 导出与制作 | STL、几何 3MF、分面 STEP、可编辑 JSON、独立零件包。macOS 可本机试切 | 提供制作和装配说明、STL、带颜色与打印设置的 3MF、STEP。扫描网格等不能导出为 STEP |
-| 运行条件 | MIT 开源，工作台本机运行。插件需要同一台 macOS 或 Linux 电脑上的 Agent | Beta 面向 Pro、Max、Ultra，创建设计需要云端代码执行和文件创建能力 |
+| 从对话开始 | 注册完整包后，Codex 可按建模需求启动或复用本机工作台，预览自动连接。终端可返回本机网址 | 在 Claude 对话中描述用途、尺寸和约束，打开交互式 3D 设计 |
+| 多轮与模型选择 | 可在 Codex 会话或工作台继续修改。页内使用已有 Codex CLI 登录，其他模型由 MCP 宿主选择 | 在 Claude 中继续追问和迭代。所列资料未说明接入第三方模型的流程 |
+| 标注与测量 | 根据视图自动标出整机或单件外形尺寸，茶叶罐另标内径。未提供任意两点测距 | Measure 选取两点测距，Section 剖切查看内部 |
+| 组合与拆分 | 组合、拆分、单看、铺板。可保存各件组合位置，保留独立的打印坐标 | Explode 拉开装配体查看零件关系，可结合剖面检查 |
+| 只改一个零件 | 点选或按编号锁定，改名、调尺寸、开孔、添加或切除实体，可导出单件 STL | 在 Parts 面板精确改值，用 Change 圈选区域，或用 Edit by hand 手动调整 |
+| 拆出可打印零件 | 按独立网格拆件，四视图和环拍模型可按台阶或手动切面分件。融合的普通网格需另行处理 | 可编辑已有零件。所列资料未说明从融合网格自动找出原始零件的流程 |
+| 手绘与照片 | 在画板绘制、识别线稿或剪影，逐条设置实体、孔、比例和高度 | 可提供照片或草图，手绘形状并圈选修改区域 |
+| 四视图和环拍 | 校准四个视图，或从视频自动选帧、校对方位、补顶视图 | 所列资料未说明专用四视图对齐或环拍视频自动选帧流程 |
+| 版本与验证 | 撤销、重做、本机版本和设计 JSON。合页角度演示、矩形悬臂梁公式估算 | 版本恢复、物理交互、单件应力估算。应力测试不覆盖接头、倾倒和冲击 |
+| 导入 | 设计 JSON、STL、含几何体的 3MF，暂不导入 STEP | STEP、STL、3MF、OBJ，对话还可附 DXF 或 SVG |
+| 导出与制作 | STL、几何 3MF、分面 STEP、设计 JSON、分件包。macOS 可调用 Bambu Studio 试切 | STL、带颜色和打印设置的 3MF、无特征历史的 STEP。扫描网格等不能导为 STEP。Build it 提供制作流程 |
+| 运行条件 | MIT 开源，工作台在本机运行。Agent 桥接需要同一台 macOS 或 Linux 电脑和同一系统账户 | Beta 面向 Pro、Max、Ultra，创建设计需开启云端代码执行和文件创建 |
 
-Alpha-X 一栏依据本仓库和工作台操作。Claude 资料核对日期为 2026 年 12 月 27 日。Claude 一栏依据 Anthropic 的[产品公告](https://claude.com/changelog/design-3d-parts-in-claude)、[操作与格式说明](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds)和[官方示例](https://claude.com/resources/articles/claude-3d-builds)。未实测 Claude，也未比较两款产品的精度或速度。官方资料未提及的功能仍待确认。
+Alpha-X 一栏依据本仓库与实际工作台。Claude 一栏于 2026 年 12 月 27 日核对 Anthropic 的[产品公告](https://claude.com/changelog/design-3d-parts-in-claude)、[功能及格式说明](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds)和[官方示例](https://claude.com/resources/articles/claude-3d-builds)。未实测 Claude，也未比较精度或速度。「资料未说明」仅指上述文档的覆盖范围。
 
 ## 文件与隐私
 
-工作台在本机处理图片、视频和模型。插件默认关闭。连接后，同一系统账户的程序可读取设计摘要并提交修改。Agent 可能将对话和工具结果发送给其云端模型，详见[对话数据范围](docs/chat.md#对话文件与隐私)。环拍视频使用临时文件，分析结束或失败后清理。照片和视频设计保留轮廓和参数，重新提取需要原素材。导入网格的 JSON 可能包含完整模型。分享前检查标注、文件名和本机检查报告。请勿将本地服务直接暴露到公网。
+图片、视频和模型在本机处理。Codex 预览自动连接，普通浏览器里的外部 Agent 连接需手动开启。连接期间，同一系统账户下的程序可读取设计摘要并提交修改。发送页内对话时，Codex 会收到输入、近期对话和设计摘要，可能使用云端服务及账号额度。[对话数据范围与断开方式](docs/chat.md#对话文件与隐私)
+
+环拍分析完成或失败后清理临时视频。照片和视频设计保留轮廓与参数，重新提取需要原素材。导入网格的设计 JSON 可能包含完整模型。分享前检查标注、文件名和本机检查报告。请勿把本地服务直接暴露到公网。
 
 ## 开发与验证
 
@@ -190,7 +226,7 @@ Alpha-X 一栏依据本仓库和工作台操作。Claude 资料核对日期为 2
 
 ```sh
 python -B studio.py templates
-python -B studio.py preview --input examples/orbit.json
+python -B studio.py preview --input examples/tea-jar.json
 python -B studio.py cad --input examples/frame.json
 python -B -m unittest -q
 python -B orbit_benchmark.py
@@ -201,6 +237,8 @@ python -B orbit_benchmark.py
 完整视频测试需要含 libx264 编码器的 FFmpeg，具备 libx265 时还会测试 HEVC。修改前端时，在项目根目录执行 `npm ci` 和 `npm run build`。[浏览器验收步骤](docs/guide.md#开发与验证)
 
 安装浏览器测试依赖后，可运行 `python -B verify_chat_ui.py "$(mktemp -d)"`。脚本通过 stdio MCP 驱动真实工作台，检查连续修改、单件锁定、撤销、过期请求拦截、断开连接和导出回读。验收无需访问大模型。
+
+运行 `python -B verify_library_ui.py` 可验证近期保存、拖放、错误提示和取消加载。运行 `python -B verify_views.py` 可检查茶叶罐尺寸、装配、单件导出和窄屏布局。[验证脚本及真实对话的区别](docs/chat.md#排查和复现)
 
 ## 许可与致谢
 

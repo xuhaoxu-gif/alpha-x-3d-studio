@@ -1,20 +1,57 @@
 // Connections and conversations belong to this page, never to an exported design.
 const $=id=>document.getElementById(id)
-export function createChat({api,state,apply,tab,say,highlight,download}){
+export function createChat({api,state,apply,tab,say,highlight,download,codexPanel}){
   const log=$('chatLog'),input=$('chatText'),target=$('aiTarget')
   let history=[],running=null,scope=null,modelKey=null,locked=null,visible=false
   let connection=null,generation=0
   const toggle=$('agentToggle'),status=$('agentStatus')
+  const codexChat=!!window.boot.codexChat
+  let paused=false,connecting=false,reconnectTimer
+  if(codexChat){
+    input.maxLength=12000
+    input.placeholder='描述想做的东西，或接着说怎么改…'
+    input.setAttribute('aria-label','给 Codex 的建模要求')
+    $('aiPrivacy').textContent='Codex · 使用本机登录'
+    $('chatSend').lastChild.textContent='发送'
+    $('prompt').maxLength=12000
+    $('prompt').setAttribute('aria-label','向 Codex 描述建模要求')
+    $('command').querySelector('button.primary').title='发送给 Codex'
+    $('chatSend').setAttribute('aria-label','发送给 Codex')
+    $('agentInfo').textContent='描述你想做的东西。发送时会把文字、近期对话和设计摘要交给 Codex。'
+  }
+  if(codexPanel){
+    $('agentStatus').textContent='正在连接 Codex…'
+    toggle.textContent='正在连接'
+    toggle.disabled=true
+  }
   const initialHint=$('agentInfo').textContent
   function snapshot(){return {spec:state().spec,target:scope}}
-  function dirty(){generation++}
+  function wake(){
+    const c=connection
+    if(!c||c.timer==null)return
+    clearTimeout(c.timer)
+    c.timer=setTimeout(()=>pump(c),0)
+  }
+  function dirty(){generation++;wake()}
   function connectionUI(){
-    status.classList.toggle('online',!!connection?.read)
+    status.classList.toggle('online',!!connection&&(codexPanel||!!connection.read))
     $('chatTab').classList.toggle('linked',!!connection)
-    status.textContent=connection?(connection.read?'已连接':'等待 Agent')+' · '+connection.workspace:'本机插件 · 未连接'
-    toggle.textContent=connection?'断开连接':'连接本机 Agent'
+    status.textContent=connection?(connection.read?'已连接':'等待 Agent')+' · '+connection.workspace:(codexPanel?'Codex · 未连接':'本机插件 · 未连接')
+    toggle.textContent=connection?'断开连接':(codexPanel?'连接 Codex':'连接本机 Agent')
     toggle.classList.toggle('primary',!connection)
     $('agentInfo').textContent=connection?'在 Codex 或 Claude Code 里提要求，这里显示修改结果。':initialHint
+    if(codexChat&&!codexPanel&&connection)$('agentInfo').textContent='在此输入可直接调用 Codex。外部 Agent 也可读取当前设计并提交修改。'
+    if(codexPanel&&connection){
+      status.textContent='Codex 已连接 · '+connection.workspace
+      $('agentInfo').textContent='左侧对话和这里都可以提要求。两边共享当前模型，聊天记录各自保留。'
+      $('agentInfo').title='同一系统账户的程序可读取设计摘要并提交修改。发送时 Codex 会处理本页近期对话和设计摘要。'
+    }
+    if(codexPanel){
+      $('agentStatus').title=connection?'工作台编号 '+connection.workspace:''
+      $('chatText').disabled=!connection||!!running
+      $('chatSend').disabled=!connection
+      if(!connection)$('agentInfo').textContent='已断开。重新连接后可继续在此页用 Codex 修改模型。'
+    }
     if(log.querySelector('.chatIntro')){log.replaceChildren();welcome()}
   }
   function disconnect(){
@@ -25,24 +62,43 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     api('agent-disconnect',{session:c.session},undefined,true).catch(()=>{})
     connectionUI()
   }
-  window.addEventListener('pagehide',disconnect)
-  toggle.onclick=async()=>{
-    if(connection){disconnect();return}
-    if(!state().spec||state().changing)return
-    toggle.disabled=true
+  function retry(){
+    clearTimeout(reconnectTimer)
+    if(codexPanel&&!paused&&!document.hidden&&!connection)
+      reconnectTimer=setTimeout(connect,1500)
+  }
+  function hide(){clearTimeout(reconnectTimer);disconnect()}
+  window.addEventListener('pagehide',hide)
+  window.addEventListener('pageshow',e=>{if(e.persisted)retry()})
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)retry()})
+  toggle.onclick=()=>{
+    if(connection){paused=true;disconnect();return}
+    paused=false;connect()
+  }
+  async function connect(){
+    if(connection||paused||connecting)return
+    if(!state().spec||state().changing){retry();return}
+    connecting=true;toggle.disabled=true
     const version=generation
     try{
       const c=await api('agent-connect',snapshot())
       connection=c;c.version=version;connectionUI()
       pump(c)
-    }catch(e){line('error',e.message)}
-    finally{toggle.disabled=false}
+    }catch(e){
+      connectionUI()
+      if(codexPanel){$('agentInfo').textContent=e.message+'，正在重连…';retry()}
+      else line('error',e.message)
+    }finally{connecting=false;toggle.disabled=false}
   }
   async function pump(c){
     if(c!==connection)return
+    c.timer=null
     const {session}=c
     try{
-      if(state().changing||running)return
+      if(state().changing||running){
+        if(running?.codex)await api('agent-heartbeat',{session})
+        return
+      }
       const version=generation
       if(c.version!==version){
         const sync=await api('agent-sync',{session,...snapshot()})
@@ -63,8 +119,8 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
         line('user',edit.intent,scope?'第 '+scope+' 件':'')
         ok=!edit.changed||!!(await apply(edit.spec,'agent'))
         if(ok){
-          history=[]
-          line('answer',edit.answer,'本机 Agent · MCP')
+          history.push({user:edit.intent,answer:edit.answer});history=history.slice(-8)
+          line('answer',edit.answer,codexPanel?'Codex · 左侧对话':'本机 Agent · MCP')
           if(!visible)say(edit.answer)
         }
       }catch(e){line('error',e.message,'未应用修改')}
@@ -76,9 +132,9 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
         }finally{running=null;busy(false)}
       }
     }catch(e){
-      if(c===connection){disconnect();line('error',e.message,'本机插件连接中断')}
+      if(c===connection){disconnect();if(codexPanel)retry();else line('error',e.message,'本机插件连接中断')}
     }finally{
-      if(connection===c)c.timer=setTimeout(()=>pump(c),c.version===generation?450:0)
+      if(connection===c)c.timer=setTimeout(()=>pump(c),running?.codex?2500:(c.version===generation?450:0))
     }
   }
   function welcome(){
@@ -88,6 +144,19 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     const title=document.createElement('b')
     title.textContent=scope?'只修改选中零件':'想怎么改这个模型？'
     intro.append(title)
+    if(codexChat){
+      title.textContent=scope?'只改选中的零件':'想做什么？'
+      const introText=document.createElement('p')
+      introText.textContent=scope?'描述想调整的地方，其他零件保持原样。':'可以从用途开始说，也可以点选一个零件再改。'
+      intro.append(introText)
+      const samples=scope?['把这一件加宽两毫米，其他地方不动','这件现在有多大？']:
+        (modelKey==='tray'?['做成四格，方便放不同颜色的回形针','在左边加个方便提起来的把手']:['帮我看看这个模型有哪些零件','这个结构打印时要注意什么？'])
+      for(const sample of samples){
+        const b=document.createElement('button');b.type='button';b.textContent=sample
+        b.onclick=()=>{input.value=sample;input.focus()};intro.append(b)
+      }
+      log.append(intro);return
+    }
     const about=connection?'返回 Agent 对话，试试「先读取当前设计，再把它加宽 2 毫米」。也可点下方示例在本机调整。':'安装插件后点「连接本机 Agent」，在原对话里继续建模。也可以直接试试这些本地指令。'
     intro.append(document.createTextNode(about))
     const samples=scope?['高度改为 15','再加宽 2','改名为支架底座']:
@@ -120,6 +189,7 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
   function busy(value){
     for(const id of ['aiTarget','agentToggle','chatClear','chatUndo','chatText','prompt'])$(id).disabled=value
     target.disabled=value||locked!=null
+    if(codexPanel&&!connection){input.disabled=true;$('chatSend').disabled=true}
     $('chatUndo').disabled=value||$('undo').disabled
     $('chatSend').hidden=value;$('chatStop').hidden=!value||!!running?.agent
     $('command').querySelector('button.primary').disabled=value
@@ -130,12 +200,12 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     $('scopeHint').classList.toggle('locked',scope!=null)
     $('scopeHint').textContent=scope?'已锁定第 '+scope+' 件 · '+(row?.dataset.size||'')+(locked!=null?' · 在「设计」切回全部零件':''):
        '点击模型选中单件，也可用上方列表指定。'
-    highlight(visible&&scope!=null?(locked!=null?0:scope-1):null)
+    highlight(scope!=null?(locked!=null?0:scope-1):null)
     if(log.querySelector('.chatIntro'))log.replaceChildren()
     welcome()
   }
   function select(value){
-    if(locked!=null||running)return
+    if(locked!=null||running||connecting)return
     const next=value==null?null:Number(value)
     if(scope!==next){
       scope=next;target.value=next??''
@@ -159,7 +229,7 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     const oldKey=modelKey,wasLocked=locked
     modelKey=spec.key;locked=isolated?p.part+1:null
     dirty()
-    if(reason==='open')disconnect()
+    if(reason==='open'&&!codexPanel)disconnect()
     if(reason!=='chat'&&reason!=='agent'){
       if(running&&!running.agent&&reason!=='quick')stop('设计已改变，已忽略之前的请求。')
       history=[]
@@ -182,7 +252,7 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     if(!running||running.agent)return
     const r=running;running=null;r.controller.abort();r.wait?.remove()
     if(!r.quick){line('pending',why);input.value=r.text}
-    busy(false)
+    busy(false);wake()
   }
   $('chatStop').onclick=()=>stop('已停止等待，本次修改未应用。')
   async function send(quick=false){
@@ -190,15 +260,19 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     const text=box.value.trim()
     const {spec,seq}=state()
     if(running||!text||!spec)return
+    if(codexPanel&&!connection){say('连接已暂停，请先恢复连接。',true);return}
+    if(quick&&codexChat){
+      input.value=text;box.value='';tab('chat');return send()
+    }
     const selection=quick?(connection?scope:locked):scope
     if(!quick){
       $('msg').hidden=true
       line('user',text,selection?'第 '+selection+' 件':'')
     }
-    const task={controller:new AbortController(),quick,text,wait:quick?null:line('pending','正在重建模型…')}
+    const task={controller:new AbortController(),codex:codexChat,quick,text,wait:quick?null:line('pending',codexChat?'Codex 正在处理…':'正在重建模型…')}
     running=task;busy(true);box.value=''
     try{
-      const data=await api('chat',{text,spec,target:selection,history:quick?[]:history},task.controller.signal)
+      const data=await api(codexChat?'codex-chat':'chat',{text,spec,target:selection,history:quick?[]:history},task.controller.signal)
       if(running!==task)return
       if(seq!==state().seq)throw Error('设计已更新，请按新版本重试。')
       if(data.changed){
@@ -211,7 +285,7 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
         if(!data.changed)box.value=text
         say(data.answer,!data.changed)
       }else{
-        line('answer',data.answer,'本地指令')
+        line('answer',data.answer,codexChat?'Codex':'本地指令')
         history.push({user:text,answer:data.answer});history=history.slice(-8)
       }
     }catch(err){
@@ -220,7 +294,7 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
       if(quick)say(err.message,true)
       else line('error',err.message,'未应用修改')
     }finally{
-      if(task===running){running=null;busy(false);if(!quick&&visible&&innerWidth>720)input.focus()}
+      if(task===running){running=null;busy(false);wake();if(!quick&&visible&&innerWidth>720)input.focus()}
     }
   }
   $('command').onsubmit=e=>{e.preventDefault();send(true)}
@@ -233,14 +307,14 @@ export function createChat({api,state,apply,tab,say,highlight,download}){
     tab('chat')
   }
   new ResizeObserver(()=>{if(visible)log.scrollTop=log.scrollHeight}).observe(log)
-  return {refresh,dirty,select,
+  return {refresh,dirty,select,connect,
     get active(){return visible},
     show(on){
       visible=on
       if(state().model)paint()
       if(on){
         log.scrollTop=log.scrollHeight
-        if(innerWidth>720)input.focus()
+        if(innerWidth>720&&!codexPanel)input.focus()
         else window.scrollTo(0,0)
       }
     }}

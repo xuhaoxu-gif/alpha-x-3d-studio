@@ -9,7 +9,7 @@ from collections import Counter
 import numpy as np
 import io, zipfile
 import geometry,bambu,formats3d,reconstruction,multiview,orbit
-import agent_bridge, model_chat, part_features
+import agent_bridge, model_chat, part_features, codex_chat
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'projects'
@@ -117,6 +117,66 @@ def component_files(spec,result):
     yield 'parts.json',json.dumps(manifest,ensure_ascii=False,indent=2).encode()
 
 
+# Only accept Studio's own timestamped save folders. Never accept a client path.
+VERSION_ID = re.compile(r'[0-9]{8}-[0-9]{6}-[0-9]{6}-[a-z][a-z0-9_]{0,31}')
+TEA = ROOT/'examples'/'tea-jar.json'
+
+
+def saved_file(root, key):
+    if not isinstance(key, str) or not VERSION_ID.fullmatch(key):
+        raise ValueError('无效的版本编号')
+    folder = root/key
+    design = folder/'design.json'
+    if (root.is_symlink() or folder.is_symlink() or design.is_symlink()
+            or not design.is_file() or design.resolve().parent != folder.resolve()):
+        raise ValueError('找不到该版本，请刷新列表')
+    return design
+
+
+def design_title(key, names='', orbit=False):
+    if key == 'mesh' and '罐身' in names and '旋盖' in names:
+        return '茶叶罐'
+    if key == 'multiview':
+        return '视频环拍重建' if orbit else '四视图重建'
+    return TEMPLATES.get(key, {}).get('name') or {
+        'mesh':'导入模型', 'custom':'自定义分层', 'trace':'草图与照片建模'
+    }.get(key, '自定义模型')
+
+
+def recent_designs(root):
+    # The existing small production note also identifies older, unnamed imports.
+    # Never decode meshes or return private paths, printer profiles or user notes here.
+    if root.is_symlink() or not root.is_dir():
+        return []
+    rows = []
+    for key in sorted((p.name for p in root.iterdir() if VERSION_ID.fullmatch(p.name)), reverse=True):
+        try:
+            design = saved_file(root, key)
+            if not 0 < design.stat().st_size <= 46*1024*1024:
+                continue
+            stamp = datetime.strptime(key[:22], '%Y%m%d-%H%M%S-%f')
+            note = design.with_name('制作说明.md')
+            text = ''
+            if not note.is_symlink() and note.is_file():
+                with note.open(encoding='utf-8', errors='replace') as f:
+                    text = f.read(2048)
+            name = design_title(key.split('-')[-1], text, text.startswith('# 视频环拍重建'))
+            rows.append(dict(id=key, name=name, saved=stamp.strftime('%Y-%m-%d %H:%M:%S')))
+            if len(rows) == 20:
+                break
+        except (OSError, ValueError):
+            continue
+    return rows
+
+
+def open_design(root, key):
+    file = TEA if key == 'tea-jar' else saved_file(root, key)
+    try:
+        return initial(file)
+    except (ValueError, OSError) as e:
+        raise ValueError('无法读取设计，请检查版本文件是否完整') from e
+
+
 def project(spec,result,profile,folder=None,step=False):
     root=folder or OUT
     key=spec['key']
@@ -128,7 +188,7 @@ def project(spec,result,profile,folder=None,step=False):
     save('check.json',dict(stats=result['stats'],printer=profile,printed=False))
     for fmt in ['3mf','stl']+(['step'] if step else []):
         (path/('model.'+fmt)).write_bytes(formats3d.encode(result['parts'],fmt))
-    title='草图与照片建模' if key=='trace' else TEMPLATES.get(key,{}).get('name','自定义模型')
+    title=design_title(key, ' '.join(part['name'] for part in result['parts']))
     if key=='multiview':
         title='视频环拍重建' if 'orbit' in result['multiview'] else '四视图重建'
         save('reconstruction.json',result['multiview'])
@@ -157,6 +217,10 @@ def project(spec,result,profile,folder=None,step=False):
     return path
 
 def execute(action,spec,folder=None):
+    if action=='recent':
+        return recent_designs(folder or OUT)
+    if action=='open-design':
+        return open_design(folder or OUT,spec.get('id'))
     if action=='part-stl':
         design,index=spec['spec'],spec['index']
         result=model(design,{})
@@ -208,9 +272,11 @@ def initial(path=None):
     if fmt in ('stl','3mf'):return dict(key='mesh',format=fmt,data=base64.b64encode(f.read_bytes()).decode(),params={'scale':100})
     raise ValueError('支持设计 JSON、STL 或 3MF')
 
-def page(spec,token='',offline=False):
+def page(spec,token='',offline=False,codex=False,auto_link=False):
     profile=({'installed':False,'printer':None,'nozzle':None,'bed':None} if offline else bambu.status())
-    boot=dict(templates=TEMPLATES,profile=profile,spec=spec,token=token)
+    boot=dict(templates=TEMPLATES,profile=profile,spec=spec,token=token,
+              codexChat=codex and not offline, codexPanel=auto_link and not offline,
+              library=not offline, teaExample=not offline and TEA.is_file())
     html=(ROOT/'web/index.html').read_text(encoding='utf-8')
     if offline:
         notice=(ROOT/'web/THREE-LICENSE.txt').read_text(encoding='utf-8')
@@ -242,7 +308,10 @@ class Handler(BaseHTTPRequestHandler):
     def host_ok(self):return self.headers.get('Host')==self.server.host
     def do_GET(self):
         if not self.host_ok():return self.reply(403,{})
-        if self.path=='/':return self.reply(200,page(self.server.spec,self.server.token),'text/html; charset=utf-8')
+        if self.path in ('/', '/tea-jar'):
+            spec=initial(TEA) if self.path=='/tea-jar' else self.server.spec
+            return self.reply(200,page(spec,self.server.token,
+                codex=getattr(self.server,'codex',False),auto_link=getattr(self.server,'auto_link',False)),'text/html; charset=utf-8')
         if self.path=='/orbit-example.mp4':
             sample=ROOT/'02-assets'/'环拍测试'/'双层椭圆台-合成环拍.mp4'
             if sample.is_file():return self.reply(200,sample.read_bytes(),'video/mp4')
@@ -261,18 +330,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,orbit.receive(self.rfile,n,options))
             if not 0<n<46*1024*1024:raise ValueError('请使用 32 MB 以内的模型')
             body=json.loads(self.rfile.read(n))
-            if self.path.startswith('/agent-'):
+            if self.path=='/codex-chat':
+                if not getattr(self.server,'codex',False):
+                    raise ValueError('请在 Codex 工作台中发送')
+                import select
+                import socket
+                def cancelled():
+                    try:
+                        return bool(select.select([self.connection],[],[],0)[0]) and not self.connection.recv(1,socket.MSG_PEEK)
+                    except OSError:
+                        return True
+                data=codex_chat.turn(body,model,bambu.status(),cancelled)
+            elif self.path.startswith('/agent-'):
                 data=agent_bridge.route(self.server,self.path[7:],body,model)
             else:
                 data=execute(self.path[1:],body)
             self.reply(200,data,'application/octet-stream' if isinstance(data,bytes) else 'application/json')
         except Exception as e:self.reply(400,dict(error=str(e)[:300]))
-def serve(spec,browser=True,port=0):
+def serve(spec,browser=True,port=0,ready=None,codex=False):
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
+        server.codex=codex
+        server.auto_link=codex and ready is not None
         server.token=secrets.token_urlsafe(32)
         server.host='127.0.0.1:'+str(server.server_port);server.spec=spec
         url='http://'+server.host+'/'
         print('Alpha-X 3D Studio   '+url+'   关闭此窗口或按 Ctrl+C 停止',flush=True)
+        if ready is not None:ready(server)
         if browser:webbrowser.open(url)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
@@ -283,12 +366,23 @@ def main():
     parser.add_argument('action',choices=['serve','templates','status','preview','save','cad','slice','open','offline'],default='serve',nargs='?')
     parser.add_argument('--input');parser.add_argument('--key',choices=[*TEMPLATES,'custom','trace','multiview'])
     parser.add_argument('--params',type=json.loads);parser.add_argument('--out',type=Path);parser.add_argument('--no-browser',action='store_true')
+    chat=parser.add_mutually_exclusive_group()
+    chat.add_argument('--local-only',action='store_true',help='Use the offline rule parser for the text box')
+    chat.add_argument('--codex',action='store_true',help='Use a signed-in Codex CLI for the text box')
     a=parser.parse_args()
     if a.input and a.key:parser.error('请只用 --input 或 --key')
     spec=initial(a.input)
     if a.key:spec['key']=a.key
     if a.params:spec.setdefault('params',{}).update(a.params)
-    if a.action=='serve':return serve(spec,not a.no_browser)
+    if a.action=='serve':
+        use_codex=a.codex
+        if not a.local_only and not use_codex:
+            try:
+                codex_chat.cli()
+                use_codex=True
+            except ValueError:
+                pass
+        return serve(spec,not a.no_browser,codex=use_codex)
     if a.action=='offline':return (ROOT/'离线样例.html').write_bytes(page({'key':'tray','params':{}},offline=True))
     if a.action=='templates':r=TEMPLATES
     elif a.action=='status':r=bambu.status()

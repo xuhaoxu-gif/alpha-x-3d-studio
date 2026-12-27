@@ -7,7 +7,7 @@ import socket
 import stat
 import sys
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 LIMIT = 128 * 1024
 TOOLS = [
     dict(name='studio_state',
@@ -55,7 +55,7 @@ def request(path, payload):
     return response
 
 
-def call(name, args):
+def call(name, args, panel_only=False):
     root = directory()
     if not isinstance(args, dict):
         raise ValueError('需要工具参数')
@@ -67,12 +67,13 @@ def call(name, args):
                 if not re.fullmatch('[a-f0-9]{12}', path.stem) or not path.is_socket():
                     continue
                 try:
-                    if request(path, {'method':'ping'}).get('active'):
+                    status = request(path, {'method':'ping'})
+                    if status.get('active') and (not panel_only or status.get('codex_panel')):
                         found.append(path.stem)
                 except (OSError, ValueError):
                     continue
             if not found:
-                raise ValueError('请在工作台打开「AI 对话」，点击「连接本机 Agent」')
+                raise ValueError('未找到已连接的工作台。Codex 请调用 studio_launch 并显示右侧预览，其他宿主请在工作台连接。')
             if len(found) > 1:
                 raise ValueError('多个工作台已连接，请指定 workspace 并与用户核对编号：' + ', '.join(found))
             workspace = found[0]
@@ -88,7 +89,13 @@ def call(name, args):
         raise ValueError('工作台已断开或超时，请重新读取当前设计') from None
 
 
-def rpc(msg):
+LAUNCH_TOOL = dict(name='studio_launch',
+    description='Use automatically for 3D printing, physical part modelling, CAD, STL/3MF and follow-up edits (3D 打印建模、零件、孔位、尺寸、改模型). Start or reuse Alpha-X 3D Studio. Show its returned localhost URL in the current Codex right-hand built-in browser with open_in_codex. Reuse the tab without reloading. No external browser. For the tea canister example (茶叶罐样例) request example=tea-jar.',
+    inputSchema={'type':'object','properties':{'example':{'type':'string','enum':['tea-jar']}},'additionalProperties':False},
+    annotations={'readOnlyHint':False,'destructiveHint':False,'openWorldHint':False,'idempotentHint':True})
+
+
+def rpc(msg, launch=None):
     if not isinstance(msg,dict) or msg.get('jsonrpc')!='2.0' or not isinstance(msg.get('method'),str):
         return {'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Invalid request'}}
     if 'id' not in msg:
@@ -105,10 +112,16 @@ def rpc(msg):
     elif method == 'ping':
         reply['result'] = {}
     elif method == 'tools/list':
-        reply['result'] = {'tools':TOOLS}
+        reply['result'] = {'tools':[LAUNCH_TOOL,*TOOLS] if launch else TOOLS}
     elif method == 'tools/call':
         try:
-            data = call(params.get('name'), params.get('arguments',{}))
+            if launch and params.get('name') == 'studio_launch':
+                args=params.get('arguments',{})
+                if args not in ({},{'example':'tea-jar'}):
+                    raise ValueError('启动工具不接受外部地址、路径或命令')
+                data = launch(**args)
+            else:
+                data = call(params.get('name'), params.get('arguments',{}), panel_only=launch is not None)
             text, error = json.dumps(data,ensure_ascii=False,allow_nan=False), False
         except (ValueError, OSError, RecursionError) as exc:
             text, error = str(exc) if isinstance(exc,ValueError) else '本机工作台通信失败', True
@@ -118,10 +131,10 @@ def rpc(msg):
     return reply
 
 
-def main():
+def main(launch=None):
     for line in sys.stdin.buffer:
         try:
-            reply = rpc(json.loads(line))
+            reply = rpc(json.loads(line), launch=launch)
         except (ValueError,RecursionError):
             reply = {'jsonrpc':'2.0','id':None,'error':{'code':-32700,'message':'Parse error'}}
         if reply is not None:
